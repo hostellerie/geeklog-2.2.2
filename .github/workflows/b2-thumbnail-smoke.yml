@@ -1,0 +1,20 @@
+name: Beta 2 thumbnail smoke
+on:
+  push:
+    branches: ['fix/b2-webp-thumbnail-diagnostics']
+  workflow_dispatch:
+jobs:
+  thumbnails:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['5.6', '8.1', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: gd, fileinfo
+      - run: php -l public_html/filemanager/api.php && php -l system/classes/Media/MediaThumbnail.php
+      - run: php tests/media-library/smoke.php
