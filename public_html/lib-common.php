@@ -127,6 +127,7 @@ if (defined('GL_INSTALL_ACTIVE')) {
 	global $LANG_configselects; // For Geeklog install (during Migrate and maybe elsewhere) when lib-common included functions.inc of forum plugin that modifies this array directly
 	global $_DB_dbms; // Needed for when Geeklog Core language file is included by lib-common
 	global $LANG32; // Some Plugin language files include a reference to this array
+    global $LANG09, $LANG24; // Legacy SearchRank and Downloads language files reference these arrays
 	global $LANG27; // Some lib-topic and TOPIC_buildTree. It needs this language file
     // *********************************************************
 }
@@ -446,9 +447,8 @@ if ($_CONF['theme_etag'] && !file_exists($_CONF['path_layout'] . 'style.css.php'
     // See if style.css.php file exists that is required
     $_CONF['theme_etag'] = false;
 }
-if (isset($theme_config['theme_path_site_logo']) && !empty($theme_config['theme_path_site_logo'])) {
-    $_CONF['path_site_logo'] = $theme_config['theme_path_site_logo'];
-}
+// Resolve the administrator's logo before considering a theme fallback.
+$themeLogo = isset($theme_config['theme_path_site_logo']) ? $theme_config['theme_path_site_logo'] : '';
 if (isset($theme_config['theme_plugins'])) {
     // EXPERIMENTAL for theme_gl_version v2.2.0 and higher (See Geeklog Core theme functions.php and theme_plugins for further explanation or  https://github.com/Geeklog-Core/geeklog/issues/767)
     $_CONF['theme_plugins'] = $theme_config['theme_plugins'];
@@ -473,6 +473,15 @@ $_SCRIPTS = new Resource($_CONF);
 if (empty($_IMAGE_TYPE)) {
     $_IMAGE_TYPE = 'gif';
 }
+
+$_CONF['path_site_logo'] = \Geeklog\SiteLogo::resolve(
+    $_CONF['path_html'],
+    isset($_CONF['path_site_logo']) ? $_CONF['path_site_logo'] : '',
+    $themeLogo,
+    $_CONF['theme'],
+    $_CONF['theme_geeklog_default'],
+    $_IMAGE_TYPE
+);
 
 // Ensure XHTML constant is defined to avoid problems elsewhere
 if (!defined('XHTML')) {
@@ -1601,7 +1610,7 @@ function COM_createHTMLDocument($content = '', $information = array())
 
     $page->set_var('welcome_msg', $welcome_msg);
     $page->set_var('datetime', $currentTime[0]);
-    $page->set_var('site_logo', $_CONF['layout_url'] . '/images/logo.' . $_IMAGE_TYPE);
+    $page->set_var('site_logo', htmlspecialchars(\Geeklog\SiteLogo::url($_CONF['site_url'], $_CONF['path_site_logo']), ENT_QUOTES, $_CONF['default_charset']));
     $page->set_var('theme', $_CONF['theme']);
     $page->set_var('datetime_html5', COM_strftime('%FT%T', $currentTime[1]));
 	$page->set_var('http_status_code', $httpStatus);
@@ -4867,6 +4876,7 @@ function COM_allowedHTML($permissions = 'story.edit', $list_only = false, $filte
     global $_CONF, $LANG01;
 
     $has_list = false;
+    $html_restricted = false;
     if ((SEC_hasRights('htmlfilter.skip') || (isset($_CONF['skip_html_filter_for_root']) &&
                 ($_CONF['skip_html_filter_for_root'] == 1) &&
                 SEC_inGroup('Root'))) || ($filter_html_flag == 0)
@@ -4874,11 +4884,13 @@ function COM_allowedHTML($permissions = 'story.edit', $list_only = false, $filte
         $description = $LANG01[123]; // All HTML is allowed
         if (in_array($post_mode, array('plaintext', 'wikitext'))) {
             $description = $LANG01[131]; // No HTML is allowed
+            $html_restricted = true;
         }
     } elseif (($filter_html_flag == 2) ||
         in_array($post_mode, array('plaintext', 'wikitext'))
     ) {
         $description = $LANG01[131]; // No HTML is allowed
+        $html_restricted = true;
     } else {
         $has_list = true;
         $description = $LANG01[31];  // Allowed HTML Tags:
@@ -4913,6 +4925,7 @@ function COM_allowedHTML($permissions = 'story.edit', $list_only = false, $filte
         'list_only' => $list_only,
         'post_mode_class' => $class,
         'html_description' => $description,
+        'html_restricted' => $html_restricted,
         'html_list' => $list
     ));
 
