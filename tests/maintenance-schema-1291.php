@@ -68,13 +68,13 @@ foreach (array(
     $storedVersion1291 = $stored;
     check1291('detect ' . $stored, $probe->detect() === $expected);
 }
-check1291('default schema', InstallerProbe1291::schema() === '2.2.2');
+check1291('default schema', InstallerProbe1291::schema() === '2.2.3');
 check1291('code-only patch schema', CodePatchProbe1291::schema() === '2.2.3');
 check1291('explicit schema patch', SchemaPatchProbe1291::schema() === '2.2.3.1');
 check1291('unknown schema refused', $probe->upgrade('9.9.9') === false);
 check1291('downgrade from maintenance schema refused', $probe->upgrade('2.2.2.1') === false);
 check1291('no version writes on refusal', $probe->versionWrites === 0 && $deleteCount1291 === 0);
 check1291('message check does not write version', $probe->upgrade('2.2.2', true) === true && $probe->versionWrites === 0);
-check1291('known current schema accepted', $probe->upgrade('2.2.2') === true && $probe->versionWrites === 1);
+check1291('known current schema accepted', $probe->upgrade('2.2.3') === true && $probe->versionWrites === 1);
 echo "TOTAL: $passed/$total installer cases passed\n";
 exit($passed === $total ? 0 : 1);
