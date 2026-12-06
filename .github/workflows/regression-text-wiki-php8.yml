@@ -1,0 +1,27 @@
+name: Text Wiki PHP syntax regression
+
+on:
+  push:
+    branches: [fix/1178-text-wiki-php8]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['5.6', '8.1', '8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: Check the complete Text Wiki library
+        run: |
+          php -d error_reporting=-1 -l system/classes/Text/Wiki.php
+          find system/classes/Text/Wiki -name '*.php' -print0 | xargs -0 -n 1 php -d error_reporting=-1 -l
