@@ -14,6 +14,26 @@ final class UpdateSiteVersionLab
         return is_string($version) && preg_match('/^[0-9]+\.[0-9]+\.[0-9]+(?:(?:\.[0-9]+)|(?:b|rc)[1-9][0-9]{0,5})?$/D', $version) === 1;
     }
 
+    // Match the exact conditional emitted by the shipped siteconfig template.
+    // All other literal VERSION references remain ambiguous and are rejected.
+    private static function isCanonicalGuard(array $tokens, $i)
+    {
+        if ($i < 5 || !isset($tokens[$i + 11]) || $tokens[$i - 5]['type'] !== T_IF ||
+            $tokens[$i - 2]['type'] !== T_STRING || $tokens[$i + 4]['type'] !== T_STRING ||
+            $tokens[$i + 6]['type'] !== T_CONSTANT_ENCAPSED_STRING ||
+            $tokens[$i + 8]['type'] !== T_CONSTANT_ENCAPSED_STRING) {
+            return false;
+        }
+        $expected = array(-4 => '(', -3 => '!', -2 => 'defined', -1 => '(', 1 => ')',
+            2 => ')', 3 => '{', 4 => 'define', 5 => '(', 7 => ',', 9 => ')', 10 => ';', 11 => '}');
+        foreach ($expected as $offset => $value) {
+            if (strtolower($tokens[$i + $offset]['value']) !== $value) {
+                return false;
+            }
+        }
+        return in_array($tokens[$i + 6]['value'], array("'VERSION'", '"VERSION"'), true);
+    }
+
     private static function inspect($root)
     {
         if (PHP_SAPI !== 'cli' || !is_string($root) || realpath($root) !== $root ||
@@ -48,6 +68,9 @@ final class UpdateSiteVersionLab
         foreach ($tokens as $i => $token) {
             if ($token['type'] !== T_CONSTANT_ENCAPSED_STRING ||
                 !in_array($token['value'], array("'VERSION'", '"VERSION"'), true)) {
+                continue;
+            }
+            if (self::isCanonicalGuard($tokens, $i)) {
                 continue;
             }
             // Refuse ambiguous references rather than interpreting dynamic PHP.
