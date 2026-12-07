@@ -81,7 +81,15 @@ $catalog['updates'] = array($preview);
 $json = json_encode($catalog, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 openssl_sign($json, $signature, $private, OPENSSL_ALGO_SHA256);
 try { UpdateCatalog::fromSigned($json, $signature, $public, 'localhost', 1796083200); check1291('stable rejects preview', false); }
-catch (RuntimeException $e) { check1291('stable rejects preview', true); }
+catch (InvalidArgumentException $e) { check1291('stable rejects preview', true); }
+$stableForgery = $catalog;
+$stableForgery['channel'] = 'stable';
+$stableBytes = json_encode($stableForgery, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+openssl_sign($stableBytes, $stableSignature, $private, OPENSSL_ALGO_SHA256);
+try { UpdateCatalog::fromSigned($stableBytes, $stableSignature, $public, 'localhost', 1796083200); check1291('stable rejects prerelease versions', false); }
+catch (InvalidArgumentException $e) { check1291('stable rejects prerelease versions', true); }
+try { UpdateCatalog::fromSigned($json . ' ', $signature, $public, 'localhost', 1796083200, 0, '', 'preview'); check1291('preview signature tampering refused', false); }
+catch (InvalidArgumentException $e) { check1291('preview signature tampering refused', true); }
 $lab = makeLab1291('preview', true, '2.2.3b2');
 $verified = UpdateCatalog::fromSigned($json, $signature, $public, 'localhost', 1796083200, 0, '', 'preview');
 check1291('beta eligible; stable ineligible', count($verified->applicable('2.2.3b2', '2.2.3', PHP_VERSION, 'mysql')) === 1 &&
