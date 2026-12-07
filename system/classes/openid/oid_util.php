@@ -420,7 +420,7 @@ class oidUtilPhpBigInt {
        
        for ($i = 0; $i < $length; $i++)
        {
-           $number[$i] = strpos($hex, $numstring{$i});
+           $number[$i] = strpos($hex, $numstring[$i]);
        }
        do // Loop until whole number is converted
        {
@@ -441,7 +441,7 @@ class oidUtilPhpBigInt {
            }
            $length = $newlen;
 
-           $result = $hex{$divide} . $result; // Divide is basically $numstring % $to_count (i.e. the new character)
+           $result = $hex[$divide] . $result; // Divide is basically $numstring % $to_count (i.e. the new character)
        }
        while ($newlen != 0);
        return $result;

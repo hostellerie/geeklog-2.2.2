@@ -48,11 +48,11 @@ class OpenIDConsumerHelper {
     function quote_minimal($s) {
         $res = '';
         for( $i = 0; $i < strlen($s); $i++ ) {
-            $c = $s{$i};
+            $c = $s[$i];
             if( ord($c) >= 0x80 ) {
                 $enc_c = utf8_encode( $c );
                 for( $j = 0; $j < strlen( $enc_c ); $j ++ ) {
-                    $b = $enc_c{$j};
+                    $b = $enc_c[$j];
                     $res .= sprintf('%%%02X', ord($b));
                 }
             }

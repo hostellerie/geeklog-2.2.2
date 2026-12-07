@@ -60,7 +60,11 @@ class Association {
 class ConsumerAssociation extends Association {
 
     // static
-    function from_expires_in( $expires_in, $server_url, $handle, $secret ) {
+    function from_expires_in( $expires_in, $server_url, $handle, $secret = null ) {
+        // Keep the original four-argument factory contract.
+        if (func_num_args() < 4) {
+            throw new InvalidArgumentException('Consumer association requires four arguments');
+        }
         return new ConsumerAssociation( $server_url, $handle, $secret, time(), $expires_in );
     }
 
