@@ -31,7 +31,7 @@ $verified = UpdateCatalog::fromSigned($json, $signature, $public, 'localhost', 1
 $updates = $verified->applicable('2.2.3', '2.2.3', PHP_VERSION, 'mysql');
 $update = $updates[0];
 
-function makeLab1291($name, $marked = true)
+function makeLab1291($name, $marked = true, $version = '2.2.3')
 {
     $lab = $GLOBALS['fixture'] . '/transaction-' . $name;
     foreach (array('public_html', 'system/classes', 'plugins', 'language') as $directory) {
@@ -39,7 +39,7 @@ function makeLab1291($name, $marked = true)
     }
     file_put_contents($lab . '/public_html/example.php', "<?php // old\n");
     chmod($lab . '/public_html/example.php', 0640);
-    file_put_contents($lab . '/public_html/siteconfig.php', "<?php\r\n// retained comment\r\ndefine('VERSION', '2.2.3');\r\n\$protected = 'unchanged';\r\n");
+    file_put_contents($lab . '/public_html/siteconfig.php', "<?php\r\n// retained comment\r\ndefine('VERSION', '$version');\r\n\$protected = 'unchanged';\r\n");
     chmod($lab . '/public_html/siteconfig.php', 0640);
     file_put_contents($lab . '/.gl-lab-version.json', json_encode(array('schema' => '2.2.3')));
     if ($marked) {
@@ -82,8 +82,7 @@ $json = json_encode($catalog, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 openssl_sign($json, $signature, $private, OPENSSL_ALGO_SHA256);
 try { UpdateCatalog::fromSigned($json, $signature, $public, 'localhost', 1796083200); check1291('stable rejects preview', false); }
 catch (RuntimeException $e) { check1291('stable rejects preview', true); }
-$lab = makeLab1291('preview');
-UpdateSiteVersionLab::write($lab, '2.2.3', '2.2.3b2');
+$lab = makeLab1291('preview', true, '2.2.3b2');
 $verified = UpdateCatalog::fromSigned($json, $signature, $public, 'localhost', 1796083200, 0, '', 'preview');
 check1291('beta eligible; stable ineligible', count($verified->applicable('2.2.3b2', '2.2.3', PHP_VERSION, 'mysql')) === 1 &&
     count($verified->applicable('2.2.3', '2.2.3', PHP_VERSION, 'mysql')) === 0);
