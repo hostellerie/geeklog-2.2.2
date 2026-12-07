@@ -37,21 +37,29 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
           ini-values: error_reporting=E_ALL
-      - name: Lint tracked first-party PHP files
+      - name: Lint runtime and compatible test scripts
         shell: bash
         run: |
           set -euo pipefail
           count=0
           failed=0
+          modern_tests=0
           while IFS= read -r -d '' file; do
             case "$file" in
               */vendor/*|*/node_modules/*) continue ;;
             esac
+            # PHPUnit classes use modern PHP syntax (e.g. : void). They are
+            # checked by every PHP 8 matrix job, not the PHP 5.6 runtime job.
+            if [[ "${{ matrix.php }}" == "5.6" && "$file" == tests/system/classes/*Test.php ]]; then
+              echo "Modern PHPUnit test (PHP 8 matrix): $file"
+              modern_tests=$((modern_tests + 1))
+              continue
+            fi
             count=$((count + 1))
             if ! php -d error_reporting=-1 -l "$file"; then
               failed=$((failed + 1))
             fi
           done < <(git ls-files -z -- '*.php')
-          echo "Checked $count PHP files, $failed failed."
+          echo "Checked $count PHP files, $failed failed; $modern_tests modern PHPUnit classes checked separately on PHP 8."
           test "$count" -gt 0
           test "$failed" -eq 0
