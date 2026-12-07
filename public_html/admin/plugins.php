@@ -209,7 +209,7 @@ function plugin_info_uninstalled($pi_name)
  */
 function changePluginStatus($plugin_name)
 {
-    global $_TABLES, $_DB_table_prefix;
+    global $_TABLES, $_DB_table_prefix, $_PLUGINS;
 
     if (!empty($plugin_name)) {
         // First find out the current state of the plugin
@@ -225,14 +225,24 @@ function changePluginStatus($plugin_name)
             PLG_enableStateChange($plugin_name, false);
             DB_change($_TABLES['plugins'], 'pi_enabled', 0,
                 'pi_name', $plugin_name);
-            PLG_pluginStateChange($plugin_name, 'disabled');
+            $status = 'disabled';
         } elseif ($plugin_is_enabled === '0') {
             // Enable plugin
             PLG_enableStateChange($plugin_name, true);
             DB_change($_TABLES['plugins'], 'pi_enabled', 1,
                 'pi_name', $plugin_name);
-            PLG_pluginStateChange($plugin_name, 'enabled');
+            $status = 'enabled';
+        } else {
+            return;
         }
+
+        // Callbacks must see the persisted plugin state in load order.
+        $result = DB_query("SELECT pi_name FROM {$_TABLES['plugins']} WHERE pi_enabled = 1 ORDER BY pi_load ASC");
+        $_PLUGINS = array();
+        while ($row = DB_fetchArray($result)) {
+            $_PLUGINS[] = $row['pi_name'];
+        }
+        PLG_pluginStateChange($plugin_name, $status);
     }
 }
 
@@ -678,7 +688,7 @@ function plugin_show_uploadform($token)
 
     $plg_templates = COM_newTemplate(CTL_core_templatePath($_CONF['path_layout'] . 'admin/plugins'));
     $plg_templates->set_file('upload', 'upload.thtml');    
-    $plg_templates->set_var('start_block_editor', COM_startBlock($LANG32[39], '', COM_getBlockTemplate('_admin_block', 'header')));    
+    $plg_templates->set_var('start_block_editor', COM_startBlock($LANG32[39], '', COM_getBlockTemplate('_admin_block', 'header')));
 
     // Check if all the requirements needed to upload a plugin are met
     $errors = plugin_upload_enabled();

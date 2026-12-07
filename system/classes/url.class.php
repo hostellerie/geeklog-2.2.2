@@ -362,7 +362,29 @@ class Url
 		}
 
 		// Note: URL not clean/sanitized. If worried about embedded content in URL, calling function will need to perform the task using Url::cleanUrl($url)
-		$thisUrl = $protocol . $_SERVER['HTTP_HOST'] . $url_path;
+        // HTTP/1.0 requests can omit Host. Use the configured site authority
+        // rather than reading an undefined server variable.
+        $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
+        if ($host === '') {
+            global $_CONF;
+            $site = isset($_CONF['site_url']) ? parse_url($_CONF['site_url']) : false;
+            if (is_array($site) && isset($site['host'])) {
+                $host = $site['host'];
+                if (isset($site['port'])) {
+                    $host .= ':' . $site['port'];
+                }
+                if (isset($site['scheme']) && in_array($site['scheme'], array('http', 'https'), true)) {
+                    $protocol = $site['scheme'] . '://';
+                }
+            } elseif (isset($_SERVER['SERVER_NAME'])) {
+                $host = $_SERVER['SERVER_NAME'];
+            }
+        }
+        // Browsers omit the default port from HTTP(S) URLs and referrers.
+        // Preserve explicit non-default ports and bracketed IPv6 addresses.
+        $defaultPort = ($protocol === 'https://') ? '443' : '80';
+        $host = preg_replace('/^(\[[^\]]+\]|[^:]+):' . $defaultPort . '$/D', '$1', $host);
+        $thisUrl = $protocol . $host . $url_path;
 
         return $thisUrl;
     }

@@ -732,7 +732,7 @@ class Wiki
 
             for ($i = 0; $i < $k; $i++) {
                 // the current character
-                $char = $this->source{$i};
+                $char = $this->source[$i];
 
                 // are already in a delimited section?
                 if ($in_delim) {

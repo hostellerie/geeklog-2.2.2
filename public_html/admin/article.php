@@ -569,7 +569,8 @@ function storyeditor($sid = '', $mode = '', $errormsg = '')
     }
     $story_templates->set_var('lang_topic', $LANG_ADMIN['topic']);
 
-    if ($mode == 'preview') {
+    // Preview and failed saves must restore the submitted topic selection.
+    if ($mode == 'preview' || $mode === '') {
         $tlist = TOPIC_getTopicSelectionControl('article', '', false, true, true);
     } else {
         $tlist = TOPIC_getTopicSelectionControl('article', $oldSid, false, true, true);
@@ -735,6 +736,7 @@ function storyeditor($sid = '', $mode = '', $errormsg = '')
     }
     $allowed_html .= COM_allowedAutotags(false, $allowed_tags);
     $story_templates->set_var('lang_allowed_html', $allowed_html);
+    $image_form = '';
     if ($_CONF['maximagesperarticle'] > 0) {
         $story_templates->set_block('editor', 'image-form');
         $story_templates->set_block('editor', 'image-form-elements');
@@ -963,6 +965,31 @@ function submitstory($type = '')
     echo $output;
 }
 
+/**
+ * Restore the article list filters, unless the list supplied new ones.
+ * Recheck topic access because permissions may have changed since selection.
+ */
+function articleListFilters($topic, $editOnly)
+{
+    if ($topic === null) {
+        $topic = Geeklog\Session::getVar('article_list_topic', '');
+        $editOnly = Geeklog\Session::getVar('article_list_editonly', '');
+    }
+    $editOnly = ($editOnly === 'on') ? 'on' : '';
+    if (!is_string($topic) || $topic === '') {
+        $topic = TOPIC_ALL_OPTION;
+    }
+    if ($topic !== TOPIC_ALL_OPTION &&
+        !in_array($topic, TOPIC_getList(0, true, false, $editOnly === 'on' ? 3 : 2), true)) {
+        $topic = TOPIC_ALL_OPTION;
+    }
+
+    Geeklog\Session::setVar('article_list_topic', $topic);
+    Geeklog\Session::setVar('article_list_editonly', $editOnly);
+
+    return array($topic, $editOnly);
+}
+
 // MAIN
 $mode = Geeklog\Input::fRequest('mode', '');
 
@@ -1020,12 +1047,9 @@ if (($mode == $LANG_ADMIN['delete']) && !empty($LANG_ADMIN['delete'])) {
     if (($mode == $LANG24[10]) && !empty($LANG24[10]) && ($type === 'submission')) {
         COM_redirect($_CONF['site_admin_url'] . '/moderation.php');
     } else {
-        $current_topic = '';
-        $editaccessonly = '';
-        if (empty($mode)) {
-            $current_topic = Geeklog\Input::fGetOrPost('tid', '');
-            $editaccessonly = Geeklog\Input::fGetOrPost('editaccessonly', '');
-        }
+        $topic = empty($mode) ? Geeklog\Input::fGetOrPost('tid') : null;
+        $editOnly = empty($mode) ? Geeklog\Input::fGetOrPost('editaccessonly') : null;
+        list($current_topic, $editaccessonly) = articleListFilters($topic, $editOnly);
         $display .= COM_showMessageFromParameter();
         $display .= liststories($current_topic, $editaccessonly);
         $display = COM_createHTMLDocument($display, array('pagetitle' => $LANG24[22]));
