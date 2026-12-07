@@ -47,6 +47,12 @@ final class UpdateCatalog
         return is_string($version) && preg_match('/^(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})(?:\.[1-9][0-9]{0,5})?$/D', $version) === 1;
     }
 
+    private static function validCodeVersion($version)
+    {
+        return self::validVersion($version) || (is_string($version) &&
+            preg_match('/^(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})(?:b|rc)[1-9][0-9]{0,5}$/D', $version) === 1);
+    }
+
     private static function validId($id)
     {
         return is_string($id) && preg_match('/^[a-z0-9][a-z0-9._-]{0,79}$/D', $id) === 1;
@@ -72,16 +78,18 @@ final class UpdateCatalog
         return $date->getTimestamp();
     }
 
-    private static function validateUpdate(array $update, $host)
+    private static function validateUpdate(array $update, $host, $channel)
     {
         self::fields($update, array('id', 'kind', 'from', 'from_schema', 'version', 'schema',
             'php_min', 'databases', 'requires', 'conflicts', 'supersedes', 'issues',
             'security', 'notes', 'package'), array('php_max'));
         self::requireValid(self::validId($update['id']), 'Invalid update ID');
         self::requireValid(in_array($update['kind'], array('release', 'patch'), true), 'Invalid update kind');
-        self::listOf($update['from'], array(__CLASS__, 'validVersion'), false);
+        $validator = $channel === 'preview' ? 'validCodeVersion' : 'validVersion';
+        self::listOf($update['from'], array(__CLASS__, $validator), false);
+        self::requireValid(call_user_func(array(__CLASS__, $validator), $update['version']), 'Invalid code version');
         self::listOf($update['from_schema'], array(__CLASS__, 'validVersion'), false);
-        foreach (array('version', 'schema', 'php_min') as $field) {
+        foreach (array('schema', 'php_min') as $field) {
             self::requireValid(self::validVersion($update[$field]), 'Invalid version: ' . $field);
         }
         if (array_key_exists('php_max', $update)) {
@@ -133,7 +141,7 @@ final class UpdateCatalog
      * State is supplied by caller; persistence and transport are deliberately out of scope.
      */
     public static function fromSigned($json, $signature, $publicKey, $trustedHost,
-        $now, $previousSequence = 0, $previousDigest = '')
+        $now, $previousSequence = 0, $previousDigest = '', $channel = 'stable')
     {
         self::requireValid(is_string($json) && strlen($json) > 0 &&
             strlen($json) <= self::MAX_BYTES && is_string($signature) &&
@@ -163,7 +171,7 @@ final class UpdateCatalog
             json_encode($catalog, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) === $json,
             'Invalid or noncanonical JSON');
         self::fields($catalog, array('format', 'sequence', 'published_at', 'expires_at', 'channel', 'updates'));
-        self::requireValid($catalog['format'] === 1 && $catalog['channel'] === 'stable', 'Unsupported catalog');
+        self::requireValid($catalog['format'] === 1 && in_array($channel, array('stable', 'preview'), true) && $catalog['channel'] === $channel, 'Unsupported catalog');
         self::requireValid(is_int($catalog['sequence']) && $catalog['sequence'] > 0, 'Invalid sequence');
         $digest = hash('sha256', $json);
         self::requireValid($catalog['sequence'] > $previousSequence ||
@@ -176,7 +184,7 @@ final class UpdateCatalog
         $ids = array();
         foreach ($catalog['updates'] as $update) {
             self::requireValid(is_array($update), 'Invalid update');
-            self::validateUpdate($update, $trustedHost);
+            self::validateUpdate($update, $trustedHost, $channel);
             self::requireValid(!in_array($update['id'], $ids, true), 'Duplicate update ID');
             $ids[] = $update['id'];
         }
@@ -192,7 +200,7 @@ final class UpdateCatalog
      */
     public function applicable($codeVersion, $schemaVersion, $phpVersion, $database, array $applied = array())
     {
-        self::requireValid(self::validVersion($codeVersion) && self::validVersion($schemaVersion) &&
+        self::requireValid(self::validCodeVersion($codeVersion) && self::validVersion($schemaVersion) &&
             is_string($phpVersion) && preg_match('/^[0-9]+\.[0-9]+\.[0-9]+(?:[a-zA-Z0-9.+-]*)$/D', $phpVersion) === 1,
             'Invalid installed version');
         if ($database === 'mysql-innodb') {

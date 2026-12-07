@@ -70,5 +70,30 @@ check1291('archive retained', count(glob($lab . '/.gl-download-*/package.zip')) 
 check1291('site unlocked', !file_exists($lab . '/.gl-maintenance-active'));
 try { UpdateRunnerLab::install($lab, $json, $signature, $public, 'localhost', 1796083200, $record['id'], $probe); check1291('replay refused', false); }
 catch (RuntimeException $e) { check1291('replay refused', count(glob($lab . '/.gl-download-*/package.zip')) === 1); }
+$preview = $record;
+$preview['id'] = 'geeklog-2.2.3rc1';
+$preview['from'] = array('2.2.3b2');
+$preview['version'] = '2.2.3rc1';
+$meta = json_decode(file_get_contents($fixture . '/preview-metadata.json'), true);
+$preview['package'] = array('url' => 'https://localhost/preview.zip', 'bytes' => $meta['bytes'], 'sha256' => $meta['sha256']);
+$catalog['channel'] = 'preview';
+$catalog['updates'] = array($preview);
+$json = json_encode($catalog, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+openssl_sign($json, $signature, $private, OPENSSL_ALGO_SHA256);
+try { UpdateCatalog::fromSigned($json, $signature, $public, 'localhost', 1796083200); check1291('stable rejects preview', false); }
+catch (RuntimeException $e) { check1291('stable rejects preview', true); }
+$lab = makeLab1291('preview');
+UpdateSiteVersionLab::write($lab, '2.2.3', '2.2.3b2');
+$verified = UpdateCatalog::fromSigned($json, $signature, $public, 'localhost', 1796083200, 0, '', 'preview');
+check1291('beta eligible; stable ineligible', count($verified->applicable('2.2.3b2', '2.2.3', PHP_VERSION, 'mysql')) === 1 &&
+    count($verified->applicable('2.2.3', '2.2.3', PHP_VERSION, 'mysql')) === 0);
+try { UpdateRunnerLab::install($lab, $json, $signature, $public, 'localhost', 1796083200, $preview['id'], $probe, 'preview', str_repeat('0', 64)); check1291('wrong approval refused', false); }
+catch (RuntimeException $e) { check1291('wrong approval refused', UpdateSiteVersionLab::read($lab) === '2.2.3b2'); }
+$result = UpdateRunnerLab::install($lab, $json, $signature, $public, 'localhost', 1796083200, $preview['id'], $probe, 'preview', $verified->getDigest());
+check1291('beta to RC finalized', $result['status'] === 'finalized' && UpdateSiteVersionLab::read($lab) === '2.2.3rc1');
+check1291('preview state isolated', is_file($lab . '/.gl-catalog-state-preview') && !file_exists($lab . '/.gl-catalog-state'));
+check1291('preview schema and history preserved', $probe->read() === '2.2.3' &&
+    UpdateHistoryLab::applied(UpdateHistoryLab::read($lab)) === array($preview['id']) &&
+    !file_exists($lab . '/.gl-maintenance-active'));
 echo "TOTAL: $passed/$total end-to-end cases passed\n";
 exit($passed === $total ? 0 : 1);

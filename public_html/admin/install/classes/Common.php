@@ -17,7 +17,7 @@ use mysqli;
 abstract class Common
 {
     // Geeklog version
-    const GL_VERSION = '2.2.3';
+    const GL_VERSION = '2.2.3b2';
 
     // Override only when a maintenance release changes the database schema.
     // NULL keeps the schema at the three-component release version.
@@ -1648,7 +1648,7 @@ abstract class Common
 
                 case '2.2.2':
                     // Activate this migration only when the release version is raised.
-                    if (version_compare(self::GL_VERSION, '2.2.3', '<')) {
+                    if (version_compare(self::getTargetDatabaseVersion(), '2.2.3', '<')) {
                         $done = true;
                         break;
                     }

@@ -9,9 +9,12 @@ require_once __DIR__ . '/UpdateHealthLab.php';
 /** Full code-only update orchestration, restricted to a disposable CLI lab. */
 final class UpdateRunnerLab
 {
-    public static function install($root, $json, $signature, $key, $host, $now, $id, UpdateSchemaLab $probe)
+    public static function install($root, $json, $signature, $key, $host, $now, $id, UpdateSchemaLab $probe, $channel = 'stable', $approvedDigest = null)
     {
-        $catalog = UpdateCatalogStateLab::accept($root, $json, $signature, $key, $host, $now);
+        $catalog = UpdateCatalogStateLab::accept($root, $json, $signature, $key, $host, $now, $channel);
+        if ($approvedDigest !== null && $catalog->getDigest() !== $approvedDigest) {
+            throw new \RuntimeException('Catalog differs from approved digest');
+        }
         $root = realpath($root);
         $code = UpdateSiteVersionLab::read($root);
         $schema = $probe->read();

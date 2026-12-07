@@ -108,5 +108,14 @@ invalid_target = fixture / "invalid-php"
 invalid = builder.build(base, invalid_target, fixture / "invalid-php.zip", "geeklog-2.2.3.1",
                         "release", "2.2.3", "2.2.3.1", "2.2.3", ["public_html/example.php"])
 (fixture / "invalid-php-metadata.json").write_text(json.dumps(invalid))
+preview = builder.build(base, target, fixture / "preview.zip", "geeklog-2.2.3rc1",
+                        "release", "2.2.3b2", "2.2.3rc1", "2.2.3", paths)
+(fixture / "preview-metadata.json").write_text(json.dumps(preview))
+check("beta precedes RC precedes stable", builder.version_tuple("2.2.3b2") <
+      builder.version_tuple("2.2.3rc1") < builder.version_tuple("2.2.3"))
+refuse("RC to beta downgrade rejected", lambda: builder.build(base, target, fixture / "reverse.zip",
+       "reverse", "release", "2.2.3rc1", "2.2.3b2", "2.2.3", paths))
+refuse("prerelease schema rejected", lambda: builder.build(base, target, fixture / "schema-preview.zip",
+       "preview", "release", "2.2.3b2", "2.2.3rc1", "2.2.3b2", paths))
 print(f"TOTAL: {passed}/{total} builder cases passed")
 sys.exit(0 if passed == total else 1)

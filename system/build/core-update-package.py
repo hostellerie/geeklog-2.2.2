@@ -11,6 +11,7 @@ MAX_FILE = 8 * 1024 * 1024
 MAX_TOTAL = 64 * 1024 * 1024
 MAX_FILES = 200
 VERSION = re.compile(r"(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})(?:\.[1-9][0-9]{0,5})?")
+CODE_VERSION = re.compile(VERSION.pattern + r"|(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})(?:b|rc)[1-9][0-9]{0,5}")
 ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,79}")
 ROOTS = {"public_html", "system", "plugins", "language"}
 
@@ -56,14 +57,15 @@ def encode(value):
 
 
 def version_tuple(value):
-    parts = tuple(map(int, value.split(".")))
-    return parts + (0,) * (4 - len(parts))
+    match = re.fullmatch(r"([0-9.]+)(?:(b|rc)([0-9]+))?", value)
+    parts = tuple(map(int, match[1].split(".")))
+    return parts + (0,) * (4 - len(parts)) + ({None: 2, "rc": 1, "b": 0}[match[2]], int(match[3] or 0))
 
 
 def build(base, target, output, update_id, kind, source, version, schema, paths):
     if not ID.fullmatch(update_id) or kind not in {"release", "patch"}:
         raise ValueError("Invalid package identifier or kind")
-    if not all(VERSION.fullmatch(v) for v in (source, version, schema)):
+    if not (CODE_VERSION.fullmatch(source) and CODE_VERSION.fullmatch(version) and VERSION.fullmatch(schema)):
         raise ValueError("Invalid version")
     if (kind == "release" and version_tuple(version) <= version_tuple(source)) or (
             kind == "patch" and version != source):

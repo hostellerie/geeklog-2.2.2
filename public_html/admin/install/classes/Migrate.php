@@ -679,7 +679,7 @@ class Migrate extends Common
             $display .= $this->getAlertMsg($LANG_MIGRATE[45]);
             // TBD: add a link back to the install script, preferably a direct link to the upgrade screen
             $upgrade_error = true;
-        } elseif ($version != self::GL_VERSION) {
+        } elseif ($version != self::getTargetDatabaseVersion()) {
             $use_innodb = false;
 
             if (DB_checkTableExists('vars')) {
@@ -832,7 +832,7 @@ HTML;
 
         $disabled_plugins = 0;
 
-        if ($version != self::GL_VERSION) {
+        if ($version != self::getTargetDatabaseVersion()) {
             // We did a database upgrade above. Now that any missing plugins
             // have been disabled and we've loaded lib-common.php, perform
             // upgrades for the remaining plugins.

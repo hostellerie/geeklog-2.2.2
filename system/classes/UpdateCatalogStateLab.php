@@ -7,7 +7,7 @@ require_once __DIR__ . '/UpdateTransactionLab.php';
 /** Persist authenticated catalog sequence and digest in a disposable CLI lab. */
 final class UpdateCatalogStateLab
 {
-    public static function accept($root, $json, $signature, $publicKey, $host, $now)
+    public static function accept($root, $json, $signature, $publicKey, $host, $now, $channel = 'stable')
     {
         if (PHP_SAPI !== 'cli' || !is_string($root) || !is_dir($root) ||
             is_link(rtrim($root, '/\\'))) {
@@ -19,7 +19,10 @@ final class UpdateCatalogStateLab
             file_get_contents($marker) !== UpdateTransactionLab::MARKER) {
             throw new \RuntimeException('Disposable CLI laboratory required');
         }
-        $path = $root . '/.gl-catalog-state';
+        if (!in_array($channel, array('stable', 'preview'), true)) {
+            throw new \RuntimeException('Unsupported channel');
+        }
+        $path = $root . '/.gl-catalog-state' . ($channel === 'preview' ? '-preview' : '');
         $lockPath = $path . '.lock';
         if (is_link($lockPath) || (file_exists($lockPath) && !is_file($lockPath))) {
             throw new \RuntimeException('Invalid catalog lock');
@@ -36,7 +39,7 @@ final class UpdateCatalogStateLab
             }
             $state = self::read($path);
             $catalog = UpdateCatalog::fromSigned($json, $signature, $publicKey, $host, $now,
-                $state['sequence'], $state['digest']);
+                $state['sequence'], $state['digest'], $channel);
             $next = array('sequence' => $catalog->getSequence(), 'digest' => $catalog->getDigest());
             if ($state !== $next) {
                 $bytes = json_encode($next);

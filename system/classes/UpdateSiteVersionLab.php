@@ -11,7 +11,7 @@ final class UpdateSiteVersionLab
 {
     private static function valid($version)
     {
-        return is_string($version) && preg_match('/^[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?$/D', $version) === 1;
+        return is_string($version) && preg_match('/^[0-9]+\.[0-9]+\.[0-9]+(?:(?:\.[0-9]+)|(?:b|rc)[1-9][0-9]{0,5})?$/D', $version) === 1;
     }
 
     private static function inspect($root)

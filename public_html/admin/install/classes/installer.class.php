@@ -704,7 +704,8 @@ class Installer extends Common
                     break;
             }
 
-            if (!empty($version) && ($version != self::GL_VERSION) &&
+            if (!empty($version) && ($version != self::getTargetDatabaseVersion() ||
+                (defined('VERSION') && version_compare(VERSION, self::GL_VERSION, '<'))) &&
                 (version_compare($version, '1.5.0') >= 0)
             ) {
                 // current version is at least 1.5.0, so upgrade directly
@@ -752,7 +753,7 @@ class Installer extends Common
 
                     $this->checkDatabaseCharacterSet();
 
-                    if ($v == self::GL_VERSION) {
+                    if ($v == self::getTargetDatabaseVersion()) {
                         // looks like we're already up to date
                         $retval .= '<h2>' . Common::$LANG['INSTALL'][74] . '</h2>' . PHP_EOL
                             . '<p>' . Common::$LANG['INSTALL'][75] . '</p>' . PHP_EOL;

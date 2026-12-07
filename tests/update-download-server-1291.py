@@ -13,7 +13,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header('Content-Length', '0')
             self.end_headers()
             return
-        bodies = {'/good.zip': payload, '/short.zip': payload[:-1],
+        bodies = {'/preview.zip': pathlib.Path(sys.argv[1]).with_name('preview.zip').read_bytes(),
+                  '/good.zip': payload, '/short.zip': payload[:-1],
                   '/long.zip': payload + b'x', '/bad.zip': b'x' + payload[1:]}
         body = bodies.get(self.path)
         self.send_response(200 if body is not None else 404)

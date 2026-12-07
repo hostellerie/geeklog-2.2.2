@@ -140,7 +140,8 @@ class Upgrade extends Common
         // Try and find out what the current version of GL is
         $currentVersion = $this->identifyGeeklogVersion();
 
-        if ($currentVersion == self::GL_VERSION) {
+        if ($currentVersion == self::getTargetDatabaseVersion() &&
+            (!defined('VERSION') || version_compare(VERSION, self::GL_VERSION, '>='))) {
             // If current version is the newest version
             // then there's no need to update.
             $retval .= '<h2>' . Common::$LANG['INSTALL'][74] . '</h2>' . PHP_EOL
