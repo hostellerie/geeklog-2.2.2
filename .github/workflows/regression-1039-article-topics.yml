@@ -16,3 +16,4 @@ jobs:
           php-version: ${{ matrix.php }}
       - run: php -l public_html/admin/article.php
       - run: php tests/regression-1039-article-topics.php
+      - run: php tests/topic-empty-result-smoke.php

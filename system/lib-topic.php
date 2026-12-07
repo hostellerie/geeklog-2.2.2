@@ -298,6 +298,9 @@ function TOPIC_getOtherListSelect($type, $id, $selected_ids = array(), $tids = a
 
     $result = DB_query($sql);
     $B = DB_fetchArray($result);
+    if (!is_array($B)) {
+        return $retval;
+    }
     $nrows = DB_numRows($result);
     if ($B['tid'] == TOPIC_ALL_OPTION || $B['tid'] == TOPIC_HOMEONLY_OPTION) {
         // Function shouldn't be used in this case
