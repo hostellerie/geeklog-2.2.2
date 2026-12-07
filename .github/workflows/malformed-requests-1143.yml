@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - fix/1143-malformed-requests
+      - integration/2.2.3-beta2
   workflow_dispatch:
 jobs:
   test:

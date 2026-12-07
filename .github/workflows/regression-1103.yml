@@ -1,7 +1,7 @@
 name: Regression 1103
 on:
   push:
-    branches: ['fix/1103-render-related-links']
+    branches: ['fix/1103-render-related-links', 'integration/2.2.3-beta2']
   pull_request:
 jobs:
   regression:

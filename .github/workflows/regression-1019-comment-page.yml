@@ -1,7 +1,7 @@
 name: Comment page parameter regression
 on:
   push:
-    branches: [fix/1019-comment-page-parameter]
+    branches: [fix/1019-comment-page-parameter, 'integration/2.2.3-beta2']
   pull_request:
 jobs:
   regression:

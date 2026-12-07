@@ -2,7 +2,7 @@ name: Admin mail PHP syntax regression
 
 on:
   push:
-    branches: [fix/1178-admin-mail-php56]
+    branches: [fix/1178-admin-mail-php56, 'integration/2.2.3-beta2']
   pull_request:
 
 permissions:

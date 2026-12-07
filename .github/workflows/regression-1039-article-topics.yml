@@ -1,7 +1,7 @@
 name: Regression 1039 article topics
 on:
   push:
-    branches: ['fix/1039-article-topic-form']
+    branches: ['fix/1039-article-topic-form', 'integration/2.2.3-beta2']
   pull_request:
 jobs:
   regression:

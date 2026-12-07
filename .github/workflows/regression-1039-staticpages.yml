@@ -1,7 +1,7 @@
 name: Regression 1039 staticpages
 on:
   push:
-    branches: ['fix/1039-staticpages-form-slashes']
+    branches: ['fix/1039-staticpages-form-slashes', 'integration/2.2.3-beta2']
   pull_request:
 jobs:
   regression:

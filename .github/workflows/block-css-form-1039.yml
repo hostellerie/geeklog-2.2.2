@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - fix/1039-block-css-form
+      - integration/2.2.3-beta2
   workflow_dispatch:
 jobs:
   test:

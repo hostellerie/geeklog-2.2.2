@@ -1,7 +1,7 @@
 name: Regression 1147
 on:
   push:
-    branches: ['fix/1147-invalid-plugin-message']
+    branches: ['fix/1147-invalid-plugin-message', 'integration/2.2.3-beta2']
   pull_request:
 jobs:
   regression:

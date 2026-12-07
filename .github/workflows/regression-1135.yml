@@ -1,7 +1,7 @@
 name: Regression 1135
 on:
   push:
-    branches: ['fix/1135-existing-article-permissions']
+    branches: ['fix/1135-existing-article-permissions', 'integration/2.2.3-beta2']
   pull_request:
 jobs:
   regression:

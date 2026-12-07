@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - lab/b2-core-update-manager
+      - integration/2.2.3-beta2
   workflow_dispatch:
 
 permissions:

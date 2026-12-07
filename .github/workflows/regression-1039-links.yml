@@ -1,7 +1,7 @@
 name: Regression 1039 links
 on:
   push:
-    branches: ['fix/1039-links-form-content']
+    branches: ['fix/1039-links-form-content', 'integration/2.2.3-beta2']
   pull_request:
 jobs:
   regression:

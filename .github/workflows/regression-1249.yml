@@ -1,7 +1,7 @@
 name: Regression 1249
 on:
   push:
-    branches: ['fix/1249-default-url-port']
+    branches: ['fix/1249-default-url-port', 'integration/2.2.3-beta2']
   pull_request:
 jobs:
   regression:
