@@ -3,6 +3,7 @@ namespace Geeklog;
 
 require_once __DIR__ . '/UpdateCatalog.php';
 require_once __DIR__ . '/UpdatePackage.php';
+require_once __DIR__ . '/UpdateGitHubProfile.php';
 require_once __DIR__ . '/UpdateTransactionLab.php';
 
 /** HTTPS staging for a disposable CLI laboratory. No installation. */
@@ -48,30 +49,71 @@ final class UpdateDownloadLab
             }
             $package = $selected['package'];
             $received = 0;
-            $curl = curl_init($package['url']);
-            if ($curl === false || !curl_setopt_array($curl, array(
-                CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-                CURLOPT_FOLLOWLOCATION => false,
-                CURLOPT_SSL_VERIFYPEER => true,
-                CURLOPT_SSL_VERIFYHOST => 2,
-                CURLOPT_CONNECTTIMEOUT => 10,
-                CURLOPT_TIMEOUT => 120,
-                CURLOPT_PROXY => '',
-                CURLOPT_HTTPHEADER => array('Accept: application/zip', 'Accept-Encoding: identity'),
-                CURLOPT_WRITEFUNCTION => function ($handle, $bytes) use ($file, $package, &$received) {
-                    $length = strlen($bytes);
-                    if ($length > $package['bytes'] - $received || fwrite($file, $bytes) !== $length) {
-                        return 0;
+            $url = $package['url'];
+            // Only the fixed GitHub release paths may redirect, and only once.
+            $github = UpdateGitHubProfile::isReleaseUrl($url, UpdateGitHubProfile::LAB) ||
+                UpdateGitHubProfile::isReleaseUrl($url, UpdateGitHubProfile::OFFICIAL);
+            for ($hop = 0; $hop <= 1; $hop++) {
+                $curl = curl_init($url);
+                $location = null;
+                $status = 0;
+                $headerBytes = 0;
+                if ($curl === false || !curl_setopt_array($curl, array(
+                    CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+                    CURLOPT_FOLLOWLOCATION => false,
+                    CURLOPT_SSL_VERIFYPEER => true,
+                    CURLOPT_SSL_VERIFYHOST => 2,
+                    CURLOPT_CONNECTTIMEOUT => 10,
+                    CURLOPT_TIMEOUT => 120,
+                    CURLOPT_PROXY => '',
+                    CURLOPT_HTTPHEADER => array('Accept: application/zip', 'Accept-Encoding: identity'),
+                    CURLOPT_HEADERFUNCTION => function ($handle, $line) use (&$location, &$status, &$headerBytes) {
+                        $length = strlen($line);
+                        $headerBytes += $length;
+                        if ($headerBytes > 32768) {
+                            return 0;
+                        }
+                        if (preg_match('/^HTTP\/[^ ]+ ([0-9]{3})(?: |\r|\n)/', $line, $match)) {
+                            $status = (int) $match[1];
+                            $location = null;
+                        } elseif (stripos($line, 'Location:') === 0) {
+                            if ($location !== null) {
+                                return 0;
+                            }
+                            $location = trim(substr($line, 9), " \t\r\n");
+                        }
+                        return $length;
+                    },
+                    CURLOPT_WRITEFUNCTION => function ($handle, $bytes) use ($file, $package, &$received, &$status) {
+                        $length = strlen($bytes);
+                        if ($status !== 200) {
+                            // Abort rather than stream an untrusted error or redirect body.
+                            return 0;
+                        }
+                        if ($length > $package['bytes'] - $received || fwrite($file, $bytes) !== $length) {
+                            return 0;
+                        }
+                        $received += $length;
+                        return $length;
                     }
-                    $received += $length;
-                    return $length;
+                ))) {
+                    throw new \RuntimeException('Cannot configure secure transport');
                 }
-            ))) {
-                throw new \RuntimeException('Cannot configure secure transport');
-            }
-            if (curl_exec($curl) !== true || curl_getinfo($curl, CURLINFO_HTTP_CODE) !== 200 ||
-                $received !== $package['bytes'] || !fflush($file)) {
-                throw new \RuntimeException('Package download failed');
+                $ok = curl_exec($curl);
+                $code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+                if (PHP_VERSION_ID < 80500) {
+                    curl_close($curl);
+                }
+                $curl = null;
+                if ($code === 200 && $ok === true && $received === $package['bytes'] && fflush($file)) {
+                    break;
+                }
+                if ($hop !== 0 || !$github || $ok !== true || $received !== 0 ||
+                    !in_array($code, array(301, 302, 303, 307, 308), true) ||
+                    !UpdateGitHubProfile::isAssetRedirect($location)) {
+                    throw new \RuntimeException('Package download failed');
+                }
+                $url = $location;
             }
             fclose($file);
             $file = null;
