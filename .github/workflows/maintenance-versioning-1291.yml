@@ -5,6 +5,7 @@ on:
     branches:
       - lab/b2-core-update-manager
       - integration/2.2.3-beta2
+      - feature/beta2-github-distribution
   workflow_dispatch:
 
 permissions:
@@ -34,6 +35,7 @@ jobs:
       - run: php -l tests/maintenance-version-write-1291.php
       - run: php tests/maintenance-version-write-1291.php
       - run: php tests/update-site-version-1291.php "$RUNNER_TEMP/geeklog-site-version-1291"
+      - run: php tests/update-github-profile-1291.php
       - run: php -l system/classes/UpdateCatalog.php
       - run: php -l tests/update-catalog-1291.php
       - run: php tests/update-catalog-1291.php
