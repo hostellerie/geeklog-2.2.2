@@ -30,13 +30,13 @@ applied patches); no downgrade or schema change is permitted.
    an untrusted catalog. CI uses transient fixture keys, not a release key.
 5. Set GL_LAB_DSN, GL_LAB_DB_USER, GL_LAB_DB_PASSWORD and GL_LAB_VARS_TABLE
    for the isolated database (the actual vars table). Prefer read-only DB
-   credentials. Run from the Beta 2 source:
+   credentials. Run from the installed Beta 2 distribution (no source checkout required for the CLI; the package builder remains a development tool):
 
-       php system/build/core-update-lab.php check ROOT CATALOG SIGNATURE PUBLIC_KEY HOST
+       php system/updates/core-update-lab.php check ROOT CATALOG SIGNATURE PUBLIC_KEY HOST
 
    Review eligible updates and the exact catalog_sha256, then run:
 
-       php system/build/core-update-lab.php install ROOT CATALOG SIGNATURE PUBLIC_KEY HOST ID CATALOG_SHA256
+       php system/updates/core-update-lab.php install ROOT CATALOG SIGNATURE PUBLIC_KEY HOST ID CATALOG_SHA256
 
    Check validates the signature and persists replay state but does not install
    files. Install stages via HTTPS, verifies size/digest and manifest,
