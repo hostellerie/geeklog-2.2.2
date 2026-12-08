@@ -11,7 +11,7 @@ import re
 import subprocess
 import tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 REPO = "hostellerie/geeklog-2.2.2"
 MARKER = "system/updates/github-distribution-fixture.txt"
 
