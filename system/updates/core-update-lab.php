@@ -2,6 +2,9 @@
 // Explicitly opt in to an isolated, backed-up, offline test installation.
 
 use Geeklog\UpdateCatalogStateLab;
+use Geeklog\UpdateCatalog;
+use Geeklog\UpdateGitHubProfile;
+use Geeklog\UpdateTransactionLab;
 use Geeklog\UpdateHistoryLab;
 use Geeklog\UpdateRunnerLab;
 use Geeklog\UpdateSchemaLab;
@@ -12,33 +15,64 @@ if (PHP_SAPI !== 'cli') {
 }
 require_once dirname(__DIR__) . '/classes/UpdateRunnerLab.php';
 try {
-    if (($argc !== 7 && $argc !== 9) ||
-        !in_array($argv[1], array('check', 'install'), true) ||
-        ($argv[1] === 'check' ? $argc !== 7 : $argc !== 9)) {
-        throw new RuntimeException('Usage: php core-update-lab.php check ROOT CATALOG SIGNATURE PUBLIC_KEY HOST; install ROOT CATALOG SIGNATURE PUBLIC_KEY HOST ID CATALOG_SHA256');
+    $command = isset($argv[1]) ? $argv[1] : '';
+    $remote = in_array($command, array('check-github', 'install-github'), true);
+    $install = in_array($command, array('install', 'install-github'), true);
+    if (!in_array($command, array('check', 'install', 'check-github', 'install-github'), true) ||
+        $argc !== ($remote ? ($install ? 7 : 5) : ($install ? 9 : 7))) {
+        throw new RuntimeException('Usage: php core-update-lab.php check ROOT CATALOG SIGNATURE PUBLIC_KEY HOST; install ROOT CATALOG SIGNATURE PUBLIC_KEY HOST ID CATALOG_SHA256; check-github ROOT CHANNEL TEST_PUBLIC_KEY; install-github ROOT CHANNEL TEST_PUBLIC_KEY ID CATALOG_SHA256');
     }
     $root = realpath($argv[2]);
     if ($root === false || is_link(rtrim($argv[2], '/'))) {
         throw new RuntimeException('Invalid lab root');
     }
-    $inputs = array();
-    foreach (array(3 => 524288, 4 => 16384, 5 => 16384) as $index => $limit) {
-        $path = $argv[$index];
-        if (!is_file($path) || is_link($path) || filesize($path) > $limit) {
-            throw new RuntimeException('Invalid trusted input file');
+    $channel = 'preview';
+    if ($remote) {
+        $marker = $root . '/.geeklog-update-lab';
+        if (is_link($marker) || !is_file($marker) || file_get_contents($marker) !== UpdateTransactionLab::MARKER) {
+            throw new RuntimeException('Disposable laboratory required');
         }
-        $inputs[] = file_get_contents($path);
+        $channel = $argv[3];
+        $keyPath = $argv[4];
+        if (!is_file($keyPath) || is_link($keyPath) || filesize($keyPath) > 16384) {
+            throw new RuntimeException('Invalid test public key');
+        }
+        $key = file_get_contents($keyPath);
+        list($json, $signature) = UpdateGitHubProfile::fetchLabCatalog($channel);
+        $host = 'github.com';
+        // Authenticate before inspecting package origins; enforce test repository only.
+        UpdateCatalog::fromSigned($json, $signature, $key, $host, time(), 0, '', $channel);
+        $records = json_decode($json, true);
+        foreach ($records['updates'] as $record) {
+            if (!UpdateGitHubProfile::isReleaseUrl($record['package']['url'], UpdateGitHubProfile::LAB)) {
+                throw new RuntimeException('Package outside isolated test repository');
+            }
+        }
+        $id = $install ? $argv[5] : null;
+        $approved = $install ? $argv[6] : null;
+    } else {
+        $inputs = array();
+        foreach (array(3 => 524288, 4 => 16384, 5 => 16384) as $index => $limit) {
+            $path = $argv[$index];
+            if (!is_file($path) || is_link($path) || filesize($path) > $limit) {
+                throw new RuntimeException('Invalid trusted input file');
+            }
+            $inputs[] = file_get_contents($path);
+        }
+        list($json, $signature, $key) = $inputs;
+        $host = $argv[6];
+        $id = $install ? $argv[7] : null;
+        $approved = $install ? $argv[8] : null;
     }
-    list($json, $signature, $key) = $inputs;
     $now = time();
-    $catalog = UpdateCatalogStateLab::accept($root, $json, $signature, $key, $argv[6], $now, 'preview');
-    if ($argv[1] === 'install' && $catalog->getDigest() !== $argv[8]) {
+    $catalog = UpdateCatalogStateLab::accept($root, $json, $signature, $key, $host, $now, $channel);
+    if ($install && $catalog->getDigest() !== $approved) {
         throw new RuntimeException('Catalog differs from approved digest');
     }
     $pdo = new PDO(getenv('GL_LAB_DSN'), getenv('GL_LAB_DB_USER'), getenv('GL_LAB_DB_PASSWORD'),
         array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
     $probe = new UpdateSchemaLab($pdo, getenv('GL_LAB_VARS_TABLE'));
-    if ($argv[1] === 'check') {
+    if (!$install) {
         $code = UpdateSiteVersionLab::read($root);
         $schema = $probe->read();
         $updates = $catalog->applicable($code, $schema, PHP_VERSION, $probe->driver(),
@@ -49,11 +83,11 @@ try {
                 $eligible[] = $update;
             }
         }
-        echo json_encode(array('code' => $code, 'schema' => $schema, 'channel' => 'preview',
+        echo json_encode(array('code' => $code, 'schema' => $schema, 'channel' => $channel,
             'catalog_sha256' => $catalog->getDigest(), 'updates' => $eligible), JSON_PRETTY_PRINT) . PHP_EOL;
     } else {
-        $result = UpdateRunnerLab::install($root, $json, $signature, $key, $argv[6], $now,
-            $argv[7], $probe, 'preview', $argv[8]);
+        $result = UpdateRunnerLab::install($root, $json, $signature, $key, $host, $now,
+            $id, $probe, $channel, $approved);
         echo json_encode($result, JSON_PRETTY_PRINT) . PHP_EOL;
         exit($result['status'] === 'finalized' ? 0 : 1);
     }
