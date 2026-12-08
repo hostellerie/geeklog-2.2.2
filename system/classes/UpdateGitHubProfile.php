@@ -42,6 +42,6 @@ final class UpdateGitHubProfile
         $parts = parse_url($url);
         return $parts !== false && isset($parts['scheme'], $parts['host'], $parts['path']) &&
             $parts['scheme'] === 'https' && $parts['host'] === 'release-assets.githubusercontent.com' &&
-            !isset($parts['user'], $parts['pass']) && !isset($parts['port']) && !isset($parts['fragment']);
+            !isset($parts['user']) && !isset($parts['pass']) && !isset($parts['port']) && !isset($parts['fragment']);
     }
 }
