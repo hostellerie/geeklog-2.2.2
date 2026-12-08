@@ -44,4 +44,47 @@ final class UpdateGitHubProfile
             $parts['scheme'] === 'https' && $parts['host'] === 'release-assets.githubusercontent.com' &&
             !isset($parts['user']) && !isset($parts['pass']) && !isset($parts['port']) && !isset($parts['fragment']);
     }
+
+    /** Fetch catalog bytes only from the isolated public GitHub test repository. */
+    public static function fetchLabCatalog($channel)
+    {
+        $base = self::catalogUrl(self::LAB, $channel);
+        return array(self::fetch($base, 524288), self::fetch($base . '.sig', 16384));
+    }
+
+    private static function fetch($url, $limit)
+    {
+        if (!function_exists('curl_init')) {
+            throw new \RuntimeException('Curl unavailable');
+        }
+        $bytes = '';
+        $curl = curl_init($url);
+        try {
+            if ($curl === false || !curl_setopt_array($curl, array(
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_PROXY => '',
+                CURLOPT_CONNECTTIMEOUT => 10,
+                CURLOPT_TIMEOUT => 30,
+                CURLOPT_HTTPHEADER => array('Accept-Encoding: identity'),
+                CURLOPT_WRITEFUNCTION => function ($handle, $chunk) use (&$bytes, $limit) {
+                    if (strlen($chunk) > $limit - strlen($bytes)) {
+                        return 0;
+                    }
+                    $bytes .= $chunk;
+                    return strlen($chunk);
+                }
+            )) || curl_exec($curl) !== true || curl_getinfo($curl, CURLINFO_HTTP_CODE) !== 200 ||
+                $bytes === '') {
+                throw new \RuntimeException('GitHub catalog download failed');
+            }
+            return $bytes;
+        } finally {
+            if ($curl !== false && PHP_VERSION_ID < 80500) {
+                curl_close($curl);
+            }
+        }
+    }
 }
