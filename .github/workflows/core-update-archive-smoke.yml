@@ -5,6 +5,7 @@ on:
     branches:
       - feature/beta2-github-distribution
       - integration/2.2.3-beta2
+      - lab/publish-github-fixtures
   workflow_dispatch:
 
 permissions:
@@ -69,3 +70,58 @@ jobs:
           path: ${{ runner.temp }}/signed-github-fixtures/
           retention-days: 7
           if-no-files-found: error
+
+  publish-lab:
+    # Creating this dedicated branch is an explicit operator action.
+    # Never publish from a normal development or official repository push.
+    if: github.repository == 'hostellerie/geeklog-2.2.2' && github.ref == 'refs/heads/lab/publish-github-fixtures'
+    needs: archive
+    runs-on: ubuntu-latest
+    environment: release-preview
+    permissions:
+      contents: write
+    concurrency:
+      group: github-update-lab-publication
+      cancel-in-progress: false
+    steps:
+      - name: Require a configured approval rule (fail closed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/environments/release-preview" \
+            --jq '.protection_rules[] | select(.type == "required_reviewers") | .reviewers | length' > "$RUNNER_TEMP/reviewers"
+          grep -Eq '^[1-9][0-9]*$' "$RUNNER_TEMP/reviewers"
+      - uses: actions/checkout@v4
+        with:
+          ref: updates
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-update-lab-fixtures
+          path: ${{ runner.temp }}/published-fixtures
+      - name: Publish only the synthetic packages, then the signed catalogs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = hostellerie/geeklog-2.2.2
+          test "$GITHUB_REF" = refs/heads/lab/publish-github-fixtures
+          files="$RUNNER_TEMP/published-fixtures"
+          tag="$(cat "$files/lab-tag.txt")"
+          test "$tag" = "lab-update-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          test "$(cat "$files/source-sha.txt")" = "$GITHUB_SHA"
+          (cd "$files" && sha256sum -c SHA256SUMS)
+          # Never overwrite a release or tag. Publish the assets before the catalog points to them.
+          gh release create "$tag" "$files"/lab-*.zip \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "SIMULATED UPDATE LAB — $tag" --prerelease --latest=false \
+            --notes "Synthetic test packages only. Not Geeklog Beta 3 or RC1. Do not install on a real site."
+          cp "$files"/preview.json "$files"/preview.json.sig "$files"/stable.json "$files"/stable.json.sig .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add preview.json preview.json.sig stable.json stable.json.sig
+          git commit -m "Publish signed synthetic lab catalogs for $tag"
+          git push origin HEAD:updates
+          # Test public keys remain independently retrievable from the CI artifact.
