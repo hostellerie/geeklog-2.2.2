@@ -1,0 +1,46 @@
+name: Packaged core updater smoke test
+
+on:
+  push:
+    branches:
+      - feature/beta2-github-distribution
+      - integration/2.2.3-beta2
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: zip, openssl, curl, posix
+          coverage: none
+          tools: composer:v2
+      - run: composer install --working-dir=system/build --no-interaction --prefer-dist
+      - run: php system/build/vendor/phing/phing/bin/phing.php dist
+      - name: Verify isolated runtime from actual archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=geeklog-2.2.3-b2.tar.gz
+          gzip -t "$archive"
+          mkdir "$RUNNER_TEMP/packaged-geeklog"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/packaged-geeklog"
+          cd "$RUNNER_TEMP/packaged-geeklog"
+          test -f system/updates/core-update-lab.php
+          test ! -e system/build
+          php -l system/updates/core-update-lab.php
+          php -l system/classes/UpdateRunnerLab.php
+          if php system/updates/core-update-lab.php > "$RUNNER_TEMP/cli.log" 2>&1; then
+            echo 'Unexpected success without explicit arguments'
+            exit 1
+          fi
+          grep -F 'Usage: php core-update-lab.php' "$RUNNER_TEMP/cli.log"
+          echo "Packaged CLI loads without a source checkout"
