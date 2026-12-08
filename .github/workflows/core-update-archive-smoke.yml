@@ -23,6 +23,7 @@ jobs:
           extensions: zip, openssl, curl, posix
           coverage: none
           tools: composer:v2
+      - run: php tests/update-github-profile-1291.php
       - run: composer install --working-dir=system/build --no-interaction --prefer-dist
       - run: php system/build/vendor/phing/phing/bin/phing.php dist
       - name: Verify isolated runtime from actual archive
