@@ -45,3 +45,27 @@ jobs:
           fi
           grep -F 'Usage: php core-update-lab.php' "$RUNNER_TEMP/cli.log"
           echo "Packaged CLI loads without a source checkout"
+
+      - name: Generate synthetic signed GitHub test packages
+        if: github.repository == 'hostellerie/geeklog-2.2.2'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="lab-update-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          sequence="$((GITHUB_RUN_ID * 100 + GITHUB_RUN_ATTEMPT))"
+          python3 system/build/core-update-github-fixtures.py \
+            --archive-root "$RUNNER_TEMP/packaged-geeklog" \
+            --output "$RUNNER_TEMP/signed-github-fixtures" --tag "$tag" --sequence "$sequence"
+          php tests/update-github-fixtures-1291.php "$RUNNER_TEMP/signed-github-fixtures"
+          cp geeklog-2.2.3-b2.tar.gz "$RUNNER_TEMP/signed-github-fixtures/"
+          printf '%s\n' "$tag" > "$RUNNER_TEMP/signed-github-fixtures/lab-tag.txt"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/signed-github-fixtures/source-sha.txt"
+          (cd "$RUNNER_TEMP/signed-github-fixtures" && sha256sum *.zip *.json *.sig *.pem *.tar.gz > SHA256SUMS)
+      - name: Preserve lab artifacts only (not a release)
+        if: github.repository == 'hostellerie/geeklog-2.2.2'
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-update-lab-fixtures
+          path: ${{ runner.temp }}/signed-github-fixtures/
+          retention-days: 7
+          if-no-files-found: error
