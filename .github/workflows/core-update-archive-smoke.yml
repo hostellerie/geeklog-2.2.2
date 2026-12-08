@@ -125,3 +125,81 @@ jobs:
           git commit -m "Publish signed synthetic lab catalogs for $tag"
           git push origin HEAD:updates
           # Test public keys remain independently retrievable from the CI artifact.
+
+  remote-lab:
+    needs: publish-lab
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      mysql:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root_test_only
+          MARIADB_DATABASE: geeklog_lab
+          MARIADB_USER: geeklog
+          MARIADB_PASSWORD: geeklog_test_only
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: zip, openssl, curl, posix, pdo_mysql
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-update-lab-fixtures
+          path: ${{ runner.temp }}/remote-fixtures
+      - name: Test real GitHub transport from the packaged CLI
+        env:
+          GL_LAB_DSN: mysql:host=127.0.0.1;port=3306;dbname=geeklog_lab
+          GL_LAB_DB_USER: geeklog
+          GL_LAB_DB_PASSWORD: geeklog_test_only
+          GL_LAB_VARS_TABLE: gl_vars
+        shell: bash
+        run: |
+          set -euo pipefail
+          files="$RUNNER_TEMP/remote-fixtures"
+          root="$RUNNER_TEMP/installed-fixture"
+          mkdir "$root"
+          (cd "$files" && sha256sum -c SHA256SUMS)
+          tar -xzf "$files/geeklog-2.2.3-b2.tar.gz" -C "$root"
+          printf '%s' geeklog-update-laboratory-v1 > "$root/.geeklog-update-lab"
+          printf '%s\n' "<?php if (!defined('VERSION')) { define('VERSION', '2.2.3b2'); }" > "$root/public_html/siteconfig.php"
+          php -r '$pdo = new PDO(getenv("GL_LAB_DSN"), getenv("GL_LAB_DB_USER"), getenv("GL_LAB_DB_PASSWORD")); $pdo->exec("CREATE TABLE gl_vars (name VARCHAR(80), value VARCHAR(80))"); $pdo->exec("INSERT INTO gl_vars VALUES (\x27database_version\x27, \x272.2.3\x27), (\x27sentinel\x27, \x27unchanged\x27)");'
+          # Branch raw-content caches may briefly serve the previous signed catalog. Compare both exact files.
+          for channel in stable preview; do
+            for suffix in json json.sig; do
+              name="$channel.$suffix"
+              for attempt in {1..30}; do
+                if curl --silent --show-error --fail --max-time 15 \
+                   "https://raw.githubusercontent.com/hostellerie/geeklog-2.2.2/updates/$name" \
+                   -o "$RUNNER_TEMP/remote-$name" && cmp -s "$files/$name" "$RUNNER_TEMP/remote-$name"; then
+                  break
+                fi
+                sleep 10
+              done
+              cmp "$files/$name" "$RUNNER_TEMP/remote-$name"
+            done
+          done
+          cli="$root/system/updates/core-update-lab.php"
+          php "$cli" check-github "$root" stable "$files/stable-TEST-public.pem" > "$RUNNER_TEMP/stable-check.json"
+          jq -e '.updates == [] and .code == "2.2.3b2"' "$RUNNER_TEMP/stable-check.json"
+          for pair in '2.2.3b2 2.2.3b3' '2.2.3b3 2.2.3rc1'; do
+            read -r source target <<< "$pair"
+            id="lab-$source-to-$target"
+            php "$cli" check-github "$root" preview "$files/preview-TEST-public.pem" > "$RUNNER_TEMP/preview-check.json"
+            jq -e --arg id "$id" --arg version "$source" '.code == $version and (.updates | length == 1) and .updates[0].id == $id' "$RUNNER_TEMP/preview-check.json"
+            digest="$(jq -r .catalog_sha256 "$RUNNER_TEMP/preview-check.json")"
+            php "$cli" install-github "$root" preview "$files/preview-TEST-public.pem" "$id" "$digest"
+            grep -F "SIMULATED GITHUB LAB ONLY: $target" "$root/system/updates/github-distribution-fixture.txt"
+          done
+          php "$cli" check-github "$root" preview "$files/preview-TEST-public.pem" > "$RUNNER_TEMP/final-check.json"
+          jq -e '.code == "2.2.3rc1" and .schema == "2.2.3" and .updates == []' "$RUNNER_TEMP/final-check.json"
+          php -r '$pdo = new PDO(getenv("GL_LAB_DSN"), getenv("GL_LAB_DB_USER"), getenv("GL_LAB_DB_PASSWORD")); $rows = $pdo->query("SELECT name, value FROM gl_vars ORDER BY name")->fetchAll(PDO::FETCH_KEY_PAIR); if ($rows !== array("database_version"=>"2.2.3", "sentinel"=>"unchanged")) exit(1);'
+          test ! -e "$root/.gl-maintenance-active"
+          test -f "$root/.gl-catalog-state-preview"
+          test -f "$root/.gl-catalog-state"
+          echo "Real GitHub transfer and synthetic schema preservation confirmed; not a full website acceptance test."
