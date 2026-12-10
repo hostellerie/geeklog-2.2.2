@@ -1,0 +1,53 @@
+name: Integrate verified PHPMailer patch
+on:
+  push:
+    branches: [security/phpmailer-7.5.0-preparation]
+    paths: [.github/workflows/integrate-phpmailer-security.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: security/2.2.3-beta2
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48456610295
+          name: phpmailer-7.5.0-review
+          path: /tmp/review
+      - name: Validate and apply
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 551e47c1124f37f849979b2a839df750574b6190
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          a=json.loads(Path('/tmp/review/tmp/phpmailer-audit.json').read_text())
+          assert a == {'advisories': [], 'abandoned': []}
+          PY
+          git apply --check /tmp/review/tmp/phpmailer-7.5.0.patch
+          git apply --index /tmp/review/tmp/phpmailer-7.5.0.patch
+          python3 - <<'PY'
+          import subprocess,json
+          paths=subprocess.check_output(['git','diff','--cached','--name-only'],text=True).splitlines()
+          assert len(paths)==43
+          assert all(p in ['system/composer.json','system/composer.lock','system/vendor/composer/installed.json','system/vendor/composer/installed.php'] or p.startswith('system/vendor/phpmailer/phpmailer/') for p in paths)
+          before=json.loads(subprocess.check_output(['git','show','HEAD:system/composer.lock']))
+          after=json.load(open('system/composer.lock'))
+          for k in ['packages','packages-dev']:
+              assert [p for p in before[k] if p['name']!='phpmailer/phpmailer']==[p for p in after[k] if p['name']!='phpmailer/phpmailer']
+          assert next(p for p in after['packages'] if p['name']=='phpmailer/phpmailer')['version']=='v7.5.0'
+          PY
+          php -r 'require "system/vendor/autoload.php"; if (\PHPMailer\PHPMailer\PHPMailer::VERSION !== "7.5.0") exit(1);'
+          git diff --cached --stat
+      - name: Commit verified patch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Upgrade PHPMailer to 7.5.0 using verified Composer patch'
+          git push origin HEAD:refs/heads/security/2.2.3-beta2
+          git rev-parse HEAD
