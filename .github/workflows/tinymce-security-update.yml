@@ -1,0 +1,104 @@
+name: TinyMCE 8.11.1 security validation
+on:
+  push:
+    branches: [security/tinymce-8.11.1-preparation]
+    paths: [.github/workflows/tinymce-security-update.yml]
+permissions:
+  contents: write
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: security/2.2.3-beta2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - name: Synchronize pinned runtime subset
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = bff0c0f5c0a5c8f138598a40c821a6ac85399851
+          git clone --no-checkout https://github.com/tinymce/tinymce-dist.git /tmp/tinymce-dist
+          git -C /tmp/tinymce-dist checkout --detach adce78c25c191077a35bb6cd8f7dc0f75308eb05
+          python3 - <<'PY'
+          import pathlib, subprocess, shutil,json
+          dst=pathlib.Path('public_html/editors/tinymce/vendor')
+          src=pathlib.Path('/tmp/tinymce-dist')
+          changed=[]
+          for p in sorted(dst.rglob('*')):
+              if not p.is_file(): continue
+              rel=p.relative_to(dst)
+              if rel.parts[0]=='langs': continue
+              q=src/rel
+              assert q.is_file(),str(rel)
+              if p.read_bytes()!=q.read_bytes():
+                  shutil.copyfile(q,p)
+                  changed.append(str(rel))
+              assert subprocess.check_output(['git','hash-object',str(p)]).strip()==subprocess.check_output(['git','-C',str(src),'rev-parse','HEAD:'+str(rel)]).strip()
+          assert set(changed)=={'notices.txt','package.json','plugins/media/plugin.min.js','themes/silver/theme.min.js','tinymce.min.js'},changed
+          assert json.loads((dst/'package.json').read_text())['version']=='8.11.1'
+          assert 'version: 3.5.0' in (dst/'notices.txt').read_text()
+          assert b'3.5.0' in (dst/'tinymce.min.js').read_bytes()
+          for name in ['README.geeklog.md','REDISTRIBUTION.md']:
+              p=dst.parent/name
+              s=p.read_text().replace('8.11.0','8.11.1').replace('c3b7b02cbf7bde14582c5e41eb0a82112ca52269','adce78c25c191077a35bb6cd8f7dc0f75308eb05').replace('472adf35a45153e271a261f6c0b68a54d2d2d30a','5bc197e230d8d626ef1f1ae559bf82a10e758e67').replace('3.4.17','3.5.0').replace('Keep CKEditor default; do not merge upstream before the native media dependency and maintainer review.','Keep TinyMCE as default; maintainer review remains required.')
+              if name=='REDISTRIBUTION.md':
+                  s=s.replace('Audit on 2026-11-25','Historical audit of TinyMCE 8.11.0 on 2026-11-25')
+                  s+='\nSecurity update 2026-12-10: pinned 8.11.1 runtime subset checked against upstream Git blobs; translations unchanged. Corresponding-source release gate remains open.\n'
+              p.write_text(s)
+          print('Five upstream runtime changes verified; language packs preserved')
+          PY
+      - name: Adapter regression
+        run: |
+          set -euo pipefail
+          node --check public_html/editors/tinymce/vendor/tinymce.min.js
+          node tests/tinymce/adapter.test.js
+          php tests/tinymce/resource.test.php
+          node tests/regression-891-local-image-https.js
+      - name: Chromium editor smoke test
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/tiny-test --no-audit --no-fund playwright@1.56.1
+          /tmp/tiny-test/node_modules/.bin/playwright install --with-deps chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory public_html/editors/tinymce/vendor >/tmp/tiny-http.log 2>&1 &
+          cat > /tmp/tiny-test/smoke.js <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch();
+            try{
+              for(const lang of ['en','fr-FR']){
+                const page=await browser.newPage();
+                const errors=[];page.on('pageerror',e=>errors.push(e.message));
+                await page.route('http://127.0.0.1:8765/test.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html><body><textarea id="one"></textarea><textarea id="two"></textarea><script src="/tinymce.min.js"></script></body></html>'}));
+                await page.goto('http://127.0.0.1:8765/test.html');
+                await page.evaluate(async lang=>{await tinymce.init({selector:'textarea',license_key:'gpl',language:lang,plugins:'anchor charmap code fullscreen image link lists media preview searchreplace table visualblocks',toolbar:'undo redo | bold italic | image link media table code',promotion:false,branding:false});},lang);
+                const result=await page.evaluate(()=>{const a=tinymce.get('one'),b=tinymce.get('two');a.setContent('<p>Bonjour é — <strong>texte</strong></p>');b.setContent('<p>Second</p>');return {version:tinymce.majorVersion+'.'+tinymce.minorVersion,a:a.getContent(),b:b.getContent(),media:!!a.plugins.media,table:!!a.plugins.table};});
+                assert.equal(result.version,'8.11.1');assert.match(result.a,/Bonjour é/);assert.match(result.b,/Second/);assert.ok(result.media&&result.table);assert.deepEqual(errors,[]);
+                console.log('PASS Chromium two editors, '+lang);
+                await page.close();
+              }
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e.message);process.exitCode=1;});
+          JS
+          node /tmp/tiny-test/smoke.js
+      - name: Integrate scoped verified update
+        run: |
+          set -euo pipefail
+          git add public_html/editors/tinymce
+          test "$(git diff --cached --name-only | wc -l)" -eq 7
+          git diff --cached --stat
+          git diff --cached --binary > /tmp/tinymce-8.11.1.patch
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update TinyMCE to 8.11.1 with DOMPurify 3.5.0'
+          git push origin HEAD:refs/heads/security/2.2.3-beta2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tinymce-8.11.1-review
+          path: /tmp/tinymce-8.11.1.patch
+          if-no-files-found: warn
