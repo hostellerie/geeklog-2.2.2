@@ -49,7 +49,6 @@ function theme_config_glnet_curve()
         'uikit_components'  => array(
             'accordion'     => 0,
             'autocomplete'  => 0,
-            'datepicker'    => 0,
             'form_password' => 0,
             'form_select'   => 0,
             'grid_parallax' => 0,

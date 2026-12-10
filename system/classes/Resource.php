@@ -145,7 +145,6 @@ class Resource
         'uikit'                           => '/vendor/uikit/js/uikit.min.js',
         'uikit.accordion'                 => '/vendor/uikit/js/components/accordion.min.js',
         'uikit.autocomplete'              => '/vendor/uikit/js/components/autocomplete.min.js',
-        'uikit.datepicker'                => '/vendor/uikit/js/components/datepicker.min.js',
         'uikit.form-password'             => '/vendor/uikit/js/components/form-password.min.js',
         'uikit.form-select'               => '/vendor/uikit/js/components/form-select.min.js',
         'uikit.grid-parallax'             => '/vendor/uikit/js/components/grid-parallax.min.js',
