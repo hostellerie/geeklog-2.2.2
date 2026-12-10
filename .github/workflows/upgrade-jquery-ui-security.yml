@@ -18,11 +18,11 @@ jobs:
       - name: Retrieve pinned upstream distribution
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 9131d476ea47993f33eb4315c1de25adbdac3cb1
+          test "$(git rev-parse HEAD)" = d37153904d970baaa37a2ee49026efb01ecc96f9
           curl --fail --silent --show-error --location https://jqueryui.com/resources/download/jquery-ui-1.14.2.zip -o /tmp/jquery-ui.zip
           sha256sum /tmp/jquery-ui.zip
           unzip -q /tmp/jquery-ui.zip -d /tmp/jquery-ui
-          find /tmp/jquery-ui -maxdepth 3 -type f | head -80
+          find /tmp/jquery-ui -maxdepth 3 -type f | sed -n '1,80p'
       - name: Replace vendor assets and synchronize CDN
         run: |
           set -euo pipefail
