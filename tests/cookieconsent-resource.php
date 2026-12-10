@@ -9,7 +9,8 @@ $tag->setAccessible(true);
 $css = 'sha384-nA7usz4cMKo7RylsCZnpe0V9qx5X7sa011o0OrDzrKUE7Ero1gB48Fjaw6SFxVZe';
 $js = 'sha384-xLPjH6nqG4p/2mu1KJ1t+4KqcvkyXVwBucQtyGK65lDNfKzECxGY/QEYWR+Wompr';
 $attrs = $m->invoke($o, array('integrity'=>$css, 'crossorigin'=>'anonymous'));
-if (($attrs['integrity'] ?? '') !== $css || ($attrs['crossorigin'] ?? '') !== 'anonymous') exit(1);
+if (!isset($attrs['integrity'], $attrs['crossorigin']) ||
+    $attrs['integrity'] !== $css || $attrs['crossorigin'] !== 'anonymous') exit(1);
 $html = $tag->invoke($o, 'https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.css', $attrs);
 if (strpos($html, 'integrity="'.$css.'"') === false || strpos($html, 'crossorigin="anonymous"') === false) exit(2);
 $bad = $m->invoke($o, array('integrity'=>'bad" onload="alert(1)', 'crossorigin'=>'bad"'));
