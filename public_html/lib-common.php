@@ -1302,13 +1302,13 @@ function COM_createHTMLPrintableDocument($content = '', $information = array())
 	// Add Cookie Consent ( https://cookieconsent.osano.com )
 	if (isset($_CONF['cookie_consent']) && $_CONF['cookie_consent']) {
 		$_SCRIPTS->setCssFile(
-			'cookiconsent', 'https://cdn.jsdelivr.net/npm/cookieconsent@3/build/cookieconsent.min.css',
-			true, array(), 100
+			'cookiconsent', 'https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.css',
+			true, array('integrity' => 'sha384-nA7usz4cMKo7RylsCZnpe0V9qx5X7sa011o0OrDzrKUE7Ero1gB48Fjaw6SFxVZe', 'crossorigin' => 'anonymous'), 100
 		);
 		$_SCRIPTS->setJavaScriptFile(
-			'cookie_consent', 'https://cdn.jsdelivr.net/npm/cookieconsent@3/build/cookieconsent.min.js',
+			'cookie_consent', 'https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.js',
 			false, 100, false,
-			array('data-cfasync' => 'false')
+			array('data-cfasync' => 'false', 'integrity' => 'sha384-xLPjH6nqG4p/2mu1KJ1t+4KqcvkyXVwBucQtyGK65lDNfKzECxGY/QEYWR+Wompr', 'crossorigin' => 'anonymous')
 		);
 
 		if (isset($_CONF['cookie_consent_theme_customization']) && $_CONF['cookie_consent_theme_customization']) {
@@ -1704,13 +1704,13 @@ function COM_createHTMLDocument($content = '', $information = array())
     // Add Cookie Consent ( https://cookieconsent.osano.com )
     if (isset($_CONF['cookie_consent']) && $_CONF['cookie_consent']) {
         $_SCRIPTS->setCssFile(
-            'cookiconsent', 'https://cdn.jsdelivr.net/npm/cookieconsent@3/build/cookieconsent.min.css',
-            true, array(), 100
+            'cookiconsent', 'https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.css',
+            true, array('integrity' => 'sha384-nA7usz4cMKo7RylsCZnpe0V9qx5X7sa011o0OrDzrKUE7Ero1gB48Fjaw6SFxVZe', 'crossorigin' => 'anonymous'), 100
         );
         $_SCRIPTS->setJavaScriptFile(
-            'cookie_consent', 'https://cdn.jsdelivr.net/npm/cookieconsent@3/build/cookieconsent.min.js',
+            'cookie_consent', 'https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.js',
             false, 100, false,
-            array('data-cfasync' => 'false')
+            array('data-cfasync' => 'false', 'integrity' => 'sha384-xLPjH6nqG4p/2mu1KJ1t+4KqcvkyXVwBucQtyGK65lDNfKzECxGY/QEYWR+Wompr', 'crossorigin' => 'anonymous')
         );
 
         if (isset($_CONF['cookie_consent_theme_customization']) && $_CONF['cookie_consent_theme_customization']) {

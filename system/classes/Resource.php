@@ -364,6 +364,19 @@ class Resource
 
                     break;
 
+                case 'integrity':
+                    if (!isset($retval[$key]) && is_string($value) &&
+                        preg_match('/^sha(?:256|384|512)-[A-Za-z0-9+\\/]+={0,2}$/D', $value)) {
+                        $retval[$key] = $value;
+                    }
+                    break;
+
+                case 'crossorigin':
+                    if (!isset($retval[$key]) && $value === 'anonymous') {
+                        $retval[$key] = $value;
+                    }
+                    break;
+
                 case 'title':
                 case 'media':
                     if (!isset($retval[$key])) {
