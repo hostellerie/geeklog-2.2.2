@@ -10,8 +10,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: 5b175f1e566cad78d8fefe8185741caa38fc536d
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -33,6 +31,11 @@ jobs:
             printf '\n' | tee -a cookie-proof/SRI.txt
           done
           npm view cookieconsent@3.1.1 dist.integrity license --json > cookie-proof/npm-metadata.json
+      - name: Verify PHP resource contract
+        run: |
+          php -l public_html/lib-common.php
+          php -l system/classes/Resource.php
+          php tests/cookieconsent-resource.php
       - uses: actions/upload-artifact@v4
         with:
           name: cookieconsent-proof
