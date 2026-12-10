@@ -203,13 +203,6 @@
             window.opener.postMessage({type: 'geeklog-media-selected', url: item.url}, window.location.origin);
             return;
         }
-        var callbackNumber = new URLSearchParams(window.location.search).get('CKEditorFuncNum');
-        var target = window.opener || (window.parent !== window ? window.parent : null);
-        if (callbackNumber && target && target.CKEDITOR && target.CKEDITOR.tools) {
-            target.CKEDITOR.tools.callFunction(callbackNumber, item.url);
-            window.close();
-            return;
-        }
         if (window.opener && typeof window.opener.SetUrl === 'function') {
             window.opener.SetUrl(item.url);
             window.close();

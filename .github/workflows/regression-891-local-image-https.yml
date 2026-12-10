@@ -1,7 +1,7 @@
 name: Local HTTPS image regression
 on:
   push:
-    branches: [fix/891-local-image-https, 'integration/2.2.3-beta2']
+    branches: [fix/891-local-image-https, 'integration/2.2.3-beta2', 'security/2.2.3-beta2']
   pull_request:
 jobs:
   regression:
@@ -12,6 +12,5 @@ jobs:
         with:
           node-version: '22'
       - run: node --check public_html/javascript/advanced_editor.js
-      - run: node --check public_html/editors/ckeditor/functions.js
       - run: node --check public_html/editors/tinymce/functions.js
       - run: node tests/regression-891-local-image-https.js

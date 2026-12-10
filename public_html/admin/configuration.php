@@ -134,6 +134,7 @@ function configmanager_select_advanced_editor_name_helper()
             $dir <> '.' &&
             $dir <> '..' &&
             $dir <> 'CVS' &&
+            !in_array(strtolower($dir), ['ckeditor', 'fckeditor'], true) &&
             substr($dir, 0, 1) <> '.'
         ) {
             $editorFiles[] = $dir;

@@ -68,6 +68,11 @@ class Upgrade extends Common
 
         $config->set('path_themes', $path_html . 'layout/');
 
+        if (isset($_CONF['advanced_editor_name']) && in_array(strtolower($_CONF['advanced_editor_name']), ['ckeditor', 'fckeditor'], true)) {
+            $config->set('advanced_editor_name', 'tinymce');
+        }
+        $config->set_default('advanced_editor_name', 'tinymce');
+
         // Check if the theme is valid
         require_once $path_html . 'lib-common.php';
 
@@ -82,7 +87,7 @@ class Upgrade extends Common
             $config->set('path_images', $path_html . 'images/');
         }
 
-        if (!file_exists($_CONF['path_editors'] . 'ckeditor')) {
+        if (!is_dir($_CONF['path_editors'])) {
             $config->set('path_editors', $path_html . 'editors/');
         }
 
@@ -228,6 +233,14 @@ class Upgrade extends Common
             return $retval;
         }
 
+
+        $editorFailures = $this->cleanupRetiredEditorFiles(Common::$env['html_path']);
+        if (!empty($editorFailures)) {
+            Common::$env['currentVersion'] = $version;
+            $retval .= $this->getAlertMessage('Remove obsolete editor files or correct permissions, then retry: ' . implode(', ', array_map('htmlspecialchars', $editorFailures)), 'warning', 'Retired editor cleanup incomplete');
+            $retval .= MicroTemplate::quick(PATH_LAYOUT, 'upgrade_prompt_warning', Common::$env);
+            return $retval;
+        }
 
         // If this is a MySQL database check to see if it was
         // installed with InnoDB support

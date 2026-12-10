@@ -140,6 +140,11 @@ $config->initConfig();
 
 $_CONF = $config->get_config('Core');
 
+// Keep historical editor settings usable even on code-only updates.
+if (isset($_CONF['advanced_editor_name']) && in_array(strtolower($_CONF['advanced_editor_name']), ['ckeditor', 'fckeditor'], true)) {
+    $_CONF['advanced_editor_name'] = 'tinymce';
+}
+
 // Some hard coded additional config options
 $_CONF['path_admin'] = $_CONF['path_html'] . substr($_CONF['site_admin_url'], strlen($_CONF['site_url']) + 1) . '/'; // path to admin directory
 $_CONF['path_themes'] = $_CONF['path_html'] .'layout/'; // Hard code the themes path based on path_html (this is also done in the config class but lets be double sure)
@@ -9417,8 +9422,8 @@ function COM_setupAdvancedEditor($custom, $permissions = 'story.edit', $myEditor
         return;
     }
 
-    $name = 'ckeditor';
-    $js = 'ckeditor.js';
+    $name = 'tinymce';
+    $js = 'vendor/tinymce.min.js';
 
     $dir = str_replace($_CONF['path_html'], '', $_CONF['path_editors']);
     $dir = trim($dir, '/'); // default : 'editors'
@@ -9428,6 +9433,10 @@ function COM_setupAdvancedEditor($custom, $permissions = 'story.edit', $myEditor
     }
     if (!empty($myEditor)) {
         $name = $myEditor;
+    }
+
+    if (in_array(strtolower($name), ['ckeditor', 'fckeditor'], true)) {
+        $name = 'tinymce';
     }
 
     if (!file_exists($_CONF['path_editors'] . $name . '/functions.php')) {

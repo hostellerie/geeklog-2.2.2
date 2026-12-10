@@ -3,7 +3,6 @@ const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
 const root = path.join(__dirname, '..', 'public_html');
-let rules = [];
 let config;
 const element = {offsetHeight:300};
 const ctx = vm.createContext({
@@ -12,13 +11,10 @@ const ctx = vm.createContext({
     geeklogTinyMceBase:'/tinymce', geeklogTinyMceLanguage:'en',
     geeklogTinyMceCacheSuffix:'', document:{getElementById:()=>element},
     window:{setTimeout, clearTimeout, console}, console,
-    CKEDITOR:{replace:()=>({on:(name, fn)=>fn(),
-        dataProcessor:{dataFilter:{addRules:r=>rules.push(r)}, htmlFilter:{addRules:r=>rules.push(r)}}})},
     tinymce:{init:options=>{config=options; options.setup({on:(name, cb)=>{if(name==='init') cb();}}); return Promise.resolve([]);}}
 });
 function load(file) { vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx); }
 load('javascript/advanced_editor.js');
-load('editors/ckeditor/functions.js');
 load('editors/tinymce/functions.js');
 const normalize = ctx.AdvancedEditor.secureLocalImageUrl;
 const cases = [
@@ -39,14 +35,6 @@ assert.strictEqual(normalize(cases[0][0]),cases[0][0]);
 ctx.geeklog.site_url='https://example.test:8443';
 assert.strictEqual(normalize(cases[0][0]),cases[0][0]);
 ctx.geeklog.site_url='https://example.test/site';
-ctx.AdvancedEditor.api.ckeditor.newEditor('editor',{toolbar:1});
-assert.strictEqual(rules.length,2);
-for (const rule of rules) {
-    for (const [input, expected] of cases) {
-        const img={attributes:{src:input}};
-        assert.strictEqual(rule.elements.img(img).attributes.src,expected);
-    }
-}
 ctx.AdvancedEditor.api.tinymce.newEditor('editor',{toolbar:1});
 setImmediate(()=>{
     assert(config);

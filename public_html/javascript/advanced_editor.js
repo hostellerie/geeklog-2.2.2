@@ -42,7 +42,7 @@ AdvancedEditor.AutoToolbar = true;
 
 AdvancedEditor.api = [];
 
-AdvancedEditor.editor = 'ckeditor';
+AdvancedEditor.editor = 'tinymce';
 
 AdvancedEditor.newEditor = function (options) {
     if (geeklogEditorName) {
@@ -50,6 +50,9 @@ AdvancedEditor.newEditor = function (options) {
     }
     if (options.editor) {
         this.editor = options.editor;
+    }
+    if (/^(ckeditor|fckeditor)$/i.test(this.editor)) {
+        this.editor = 'tinymce';
     }
     if (options.TextareaId) {
         this.TextareaId = options.TextareaId;

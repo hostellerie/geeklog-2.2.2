@@ -2237,6 +2237,59 @@ abstract class Common
      * @param string $type
      * @param string $path
      */
+    protected function cleanupRetiredEditorFiles($htmlPath)
+    {
+        $root = realpath($htmlPath);
+        $manifest = @file(__DIR__ . '/../retired-editor-files.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if ($root === false || $manifest === false) {
+            return ['retired-editor-files.txt'];
+        }
+        $failures = [];
+        $directories = [];
+        foreach ($manifest as $relative) {
+            if (!preg_match('~^(editors/ckeditor/|vendor/uikit/(js|css|css_rtl)/components/datepicker)[a-zA-Z0-9_./-]+$~D', $relative)
+                || in_array('..', explode('/', $relative), true)) {
+                $failures[] = 'invalid cleanup manifest';
+                continue;
+            }
+            $parts = explode('/', $relative);
+            $leaf = array_pop($parts);
+            $parent = $root;
+            foreach ($parts as $part) {
+                $parent .= DIRECTORY_SEPARATOR . $part;
+                if (is_link($parent)) {
+                    $failures[] = $relative;
+                    continue 2;
+                }
+                if (!is_dir($parent)) {
+                    if (file_exists($parent)) {
+                        $failures[] = $relative;
+                    }
+                    continue 2;
+                }
+                if (strpos($parent, $root . DIRECTORY_SEPARATOR . 'editors' . DIRECTORY_SEPARATOR . 'ckeditor') === 0) {
+                    $directories[$parent] = strlen($parent);
+                }
+            }
+            $file = $parent . DIRECTORY_SEPARATOR . $leaf;
+            if ((file_exists($file) || is_link($file)) && !@unlink($file)) {
+                $failures[] = $relative;
+            }
+        }
+        arsort($directories);
+        foreach ($directories as $directory => $length) {
+            if (!is_link($directory) && is_dir($directory)) {
+                @rmdir($directory);
+            }
+        }
+        // Preserve unknown/custom files, but require the administrator to review them.
+        $legacy = $root . DIRECTORY_SEPARATOR . 'editors' . DIRECTORY_SEPARATOR . 'ckeditor';
+        if (file_exists($legacy) || is_link($legacy)) {
+            $failures[] = 'editors/ckeditor (remaining files require manual review)';
+        }
+        return array_values(array_unique($failures));
+    }
+
     private function logLegacyFileManagerCleanupFailure($type, $path)
     {
         $message = "Geeklog upgrade could not remove legacy Filemanager {$type}: {$path}";
