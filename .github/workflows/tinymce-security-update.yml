@@ -52,21 +52,12 @@ jobs:
               p.write_text(s)
           print('Five upstream runtime changes verified; language packs preserved')
           PY
-      - name: Make resource version assertion follow bundled package
+      - name: Retrieve versioned resource test from reviewed commit
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('tests/tinymce/resource.test.php')
-          s=p.read_text()
-          old=r"""check(preg_match('~^https://example\.test/.*\.js\?v=8\.11\.0-[0-9]+$~D', $file[1]), 'Versioned same-site URL');"""
-          new=r"""check(preg_match('~^https://example\.test/.*\.js\?v=' . preg_quote($expectedVersion, '~') . '-[0-9]+$~D', $file[1]), 'Versioned same-site URL');"""
-          assert s.count(old)==1
-          s=s.replace(old,new)
-          anchor="foreach ($_SCRIPTS->files as $i => $file) {"
-          assert s.count(anchor)==1
-          s=s.replace(anchor,"$package = json_decode(file_get_contents($root . 'editors/tinymce/vendor/package.json'), true);\n$expectedVersion = $package['version'];\ncheck(preg_match('/^[0-9]+(?:\\.[0-9]+){2}$/D', $expectedVersion) === 1, 'Valid bundled version');\n"+anchor)
-          p.write_text(s)
-          PY
+          set -euo pipefail
+          git fetch --no-tags origin 1e040325c53e775342635822b99a23b28d2dea14
+          git show 1e040325c53e775342635822b99a23b28d2dea14:tests/tinymce/resource.test.php > tests/tinymce/resource.test.php
+          php -l tests/tinymce/resource.test.php
       - name: Adapter regression
         run: |
           set -euo pipefail
