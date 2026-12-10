@@ -62,43 +62,50 @@ jobs:
           set -euo pipefail
           node --check public_html/vendor/jquery-ui/jquery-ui.js
           node --check public_html/vendor/jquery-ui/jquery-ui.min.js
-          npm install --prefix /tmp/jquery-ui-test --no-audit --no-fund jsdom@26.1.0 jquery@3.6.0
+          npm install --prefix /tmp/jquery-ui-test --no-audit --no-fund playwright@1.56.1 jquery@3.6.0
+          /tmp/jquery-ui-test/node_modules/.bin/playwright install --with-deps chromium
           cat > /tmp/jquery-ui-test/smoke.js <<'JS'
-          const assert=require('node:assert/strict'),fs=require('fs'),{JSDOM}=require('jsdom');
-          const variant=process.env.JQUERY_UI_CDN_TEST?'CDN':'local';
-          const base='public_html/vendor/jquery-ui/';
-          let failures=0;
-          function run(name,fn){
-            const dom=new JSDOM('<input id="date"><input id="time"><div id="dialog">Dialog</div><div id="tabs"><ul><li><a href="#panel">Tab</a></li></ul><div id="panel">Text</div></div><div id="slider"></div>',{runScripts:'outside-only',url:'https://example.test/',pretendToBeVisual:true});
-            const w=dom.window;
-            let stage='jquery';
-            function load(file){stage='load '+file;w.eval(fs.readFileSync(file,'utf8'));}
+          const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=require('playwright');
+          const base=path.resolve('public_html/vendor/jquery-ui');
+          const tests=[
+            ['core version and datepicker',[],()=>{const $=jQuery;$('#date').datepicker().datepicker('setDate',new Date(2026,11,10));return $('#date').datepicker('getDate').getDate()===10;}],
+            ['French locale',['jquery-ui-i18n.min.js'],()=>{const $=jQuery;$('#date').datepicker($.datepicker.regional.fr).datepicker('setDate',new Date(2026,0,10));return $.datepicker.regional.fr.monthNames[0]==='janvier'&&$('#date').datepicker('getDate').getDate()===10;}],
+            ['datetimepicker',['jquery-ui-timepicker-addon.min.js'],()=>{const $=jQuery;$('#time').datetimepicker().datetimepicker('setDate',new Date(2026,11,10,12,30));return $('#time').datetimepicker('getDate').getHours()===12;}],
+            ['localized datetimepicker',['jquery-ui-i18n.min.js','jquery-ui-timepicker-addon.min.js','jquery-ui-timepicker-addon-i18n.min.js'],()=>{const $=jQuery;$('#time').datetimepicker($.timepicker.regional.fr).datetimepicker('setDate',new Date(2026,11,10,12,30));return $('#time').datetimepicker('getDate').getMinutes()===30;}],
+            ['slider and slideraccess',['jquery-ui-slideraccess.min.js'],()=>{const $=jQuery;$('#slider').slider({value:30});return $('#slider').slider('value')===30&&typeof $.fn.sliderAccess==='function';}],
+            ['dialog',[],()=>{const $=jQuery;$('#dialog').dialog({autoOpen:false}).dialog('open');return $('#dialog').dialog('isOpen')===true;}],
+            ['tabs',[],()=>{const $=jQuery;$('#tabs').tabs();return $('#tabs').tabs('option','active')===0&&$('#panel').is(':visible');}]
+          ];
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            let failures=0;
             try{
-              load(require.resolve('jquery'));
-              load(variant==='CDN'?'/tmp/jquery-ui-cdn.js':base+'jquery-ui.min.js');
-              assert.equal(w.jQuery.ui.version,'1.14.2');
-              stage=name;
-              fn(w,w.jQuery,load);
-              console.log('PASS ['+variant+'] '+name);
-            }catch(e){
-              failures++;
-              console.error('FAIL ['+variant+'] '+name+' at '+stage+': '+e.name+': '+e.message);
-              console.error(String(e.stack||'').split('\n').filter(x=>x.length<500).slice(0,8).join('\n'));
-            }finally{w.close();}
-          }
-          run('core version and datepicker',(w,$)=>{ $('#date').datepicker().datepicker('setDate',new w.Date(2026,11,10));assert.equal($('#date').datepicker('getDate').getDate(),10); });
-          run('French locale',(w,$,load)=>{load(base+'jquery-ui-i18n.min.js');assert.equal($.datepicker.regional.fr.monthNames[0],'Janvier');$('#date').datepicker($.datepicker.regional.fr).datepicker('setDate',new w.Date(2026,11,10));assert.equal($('#date').datepicker('getDate').getDate(),10);});
-          run('datetimepicker',(w,$,load)=>{load(base+'jquery-ui-timepicker-addon.min.js');$('#time').datetimepicker().datetimepicker('setDate',new w.Date(2026,11,10,12,30));assert.equal($('#time').datetimepicker('getDate').getHours(),12);});
-          run('localized datetimepicker',(w,$,load)=>{load(base+'jquery-ui-i18n.min.js');load(base+'jquery-ui-timepicker-addon.min.js');load(base+'jquery-ui-timepicker-addon-i18n.min.js');$('#time').datetimepicker($.timepicker.regional.fr).datetimepicker('setDate',new w.Date(2026,11,10,12,30));assert.equal($('#time').datetimepicker('getDate').getMinutes(),30);});
-          run('slider and slideraccess',(w,$,load)=>{load(base+'jquery-ui-slideraccess.min.js');$('#slider').slider({value:30});assert.equal($('#slider').slider('value'),30);assert.equal(typeof $.fn.sliderAccess,'function');});
-          run('dialog',(w,$)=>{$('#dialog').dialog({autoOpen:false}).dialog('open');assert.equal($('#dialog').dialog('isOpen'),true);});
-          run('tabs',(w,$)=>{$('#tabs').tabs();assert.equal($('#tabs').tabs('option','active'),0);});
-          if(failures)process.exitCode=1;
+              for(const [variant,ui] of [['local',path.join(base,'jquery-ui.min.js')],['CDN','/tmp/jquery-ui-cdn.js']]){
+                for(const [name,addons,test] of tests){
+                  const page=await browser.newPage();
+                  const errors=[];
+                  page.on('pageerror',e=>errors.push(e.message));
+                  let stage='initialization';
+                  try{
+                    await page.setContent('<input id="date"><input id="time"><div id="dialog">Dialog</div><div id="tabs"><ul><li><a href="#panel">Tab</a></li></ul><div id="panel">Text</div></div><div id="slider"></div>');
+                    await page.addScriptTag({path:require.resolve('jquery')});
+                    stage='load jQuery UI';
+                    await page.addScriptTag({path:ui});
+                    assert.equal(await page.evaluate(()=>jQuery.ui.version),'1.14.2');
+                    for(const addon of addons){stage='load '+addon;await page.addScriptTag({path:path.join(base,addon)});}
+                    stage=name;
+                    assert.equal(await page.evaluate(test),true);
+                    assert.deepEqual(errors,[]);
+                    console.log('PASS ['+variant+'] '+name);
+                  }catch(e){failures++;console.error('FAIL ['+variant+'] '+name+' at '+stage+': '+e.message);console.error(errors.join('; '));}
+                  finally{await page.close();}
+                }
+              }
+            }finally{await browser.close();}
+            if(failures)process.exitCode=1;
+          })().catch(e=>{console.error(e.message);process.exitCode=1;});
           JS
-          result=0
-          NODE_PATH=/tmp/jquery-ui-test/node_modules node /tmp/jquery-ui-test/smoke.js || result=1
-          JQUERY_UI_CDN_TEST=1 NODE_PATH=/tmp/jquery-ui-test/node_modules node /tmp/jquery-ui-test/smoke.js || result=1
-          exit "$result"
+          node /tmp/jquery-ui-test/smoke.js
       - name: Review and commit scoped update
         run: |
           set -euo pipefail
