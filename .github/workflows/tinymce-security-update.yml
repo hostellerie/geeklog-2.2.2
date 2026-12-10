@@ -82,8 +82,8 @@ jobs:
                 await page.route('http://127.0.0.1:8765/test.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html><body><textarea id="one"></textarea><textarea id="two"></textarea><script src="/tinymce.min.js"></script></body></html>'}));
                 await page.goto('http://127.0.0.1:8765/test.html');
                 await page.evaluate(async lang=>{await tinymce.init({selector:'textarea',license_key:'gpl',language:lang,plugins:'anchor charmap code fullscreen image link lists media preview searchreplace table visualblocks',toolbar:'undo redo | bold italic | image link media table code',promotion:false,branding:false});},lang);
-                const result=await page.evaluate(()=>{const a=tinymce.get('one'),b=tinymce.get('two');a.setContent('<p>Bonjour é — <strong>texte</strong></p>');b.setContent('<p>Second</p>');return {version:tinymce.majorVersion+'.'+tinymce.minorVersion,a:a.getContent(),b:b.getContent(),media:!!a.plugins.media,table:!!a.plugins.table};});
-                assert.equal(result.version,'8.11.1');assert.match(result.a,/Bonjour é/);assert.match(result.b,/Second/);assert.ok(result.media&&result.table);assert.deepEqual(errors,[]);
+                const result=await page.evaluate(()=>{const a=tinymce.get('one'),b=tinymce.get('two');a.setContent('<p>Bonjour é — <strong>texte</strong></p>');b.setContent('<p>Second</p>');const parse=html=>new DOMParser().parseFromString(html,'text/html').body;const first=parse(a.getContent()),second=parse(b.getContent());return {version:tinymce.majorVersion+'.'+tinymce.minorVersion,a:first.textContent,b:second.textContent,strong:first.querySelector('p > strong')?.textContent,media:!!a.plugins.media,table:!!a.plugins.table};});
+                assert.equal(result.version,'8.11.1');assert.equal(result.a,'Bonjour é — texte');assert.equal(result.b,'Second');assert.equal(result.strong,'texte');assert.ok(result.media&&result.table);assert.deepEqual(errors,[]);
                 console.log('PASS Chromium two editors, '+lang);
                 await page.close();
               }
