@@ -1,0 +1,50 @@
+name: Prepare PHPMailer 7.5.0 security update
+on:
+  push:
+    branches: [security/phpmailer-7.5.0-preparation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:2.9
+          extensions: mbstring
+          coverage: none
+      - name: Resolve only PHPMailer
+        working-directory: system
+        run: |
+          set -eu
+          cp composer.lock /tmp/geeklog-before.lock
+          composer --no-plugins --no-scripts require 'phpmailer/phpmailer:^7.5.0' --no-update --no-interaction
+          composer --no-plugins --no-scripts update phpmailer/phpmailer --minimal-changes --no-interaction --prefer-dist
+          php -r '$a=json_decode(file_get_contents("/tmp/geeklog-before.lock"),true); $b=json_decode(file_get_contents("composer.lock"),true); foreach (["packages","packages-dev"] as $k) { $f=function($v){return array_values(array_filter($v,function($p){return $p["name"]!=="phpmailer/phpmailer";}));}; if($f($a[$k])!==$f($b[$k])) exit(1); } require "vendor/autoload.php"; if(\PHPMailer\PHPMailer\PHPMailer::VERSION!=="7.5.0") exit(2); echo \PHPMailer\PHPMailer\PHPMailer::VERSION, PHP_EOL;'
+          composer --no-plugins --no-scripts validate --no-check-publish
+      - name: Prepare reviewable patch
+        run: |
+          git add system/composer.json system/composer.lock system/vendor
+          git diff --cached --binary > /tmp/phpmailer-7.5.0.patch
+          git diff --cached --stat
+      - name: Audit locked dependencies
+        working-directory: system
+        run: composer --no-plugins --no-scripts audit --locked --format=json > /tmp/phpmailer-audit.json
+      - name: Existing SMTP validation and mail syntax checks
+        run: |
+          php -l system/classes/Mail.php
+          php tests/smtp-host-1164.php
+          php -l public_html/admin/mail.php
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phpmailer-7.5.0-review
+          path: |
+            /tmp/phpmailer-7.5.0.patch
+            /tmp/phpmailer-audit.json
+            system/composer.json
+            system/composer.lock
+          if-no-files-found: error
