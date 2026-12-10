@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: bff0c0f5c0a5c8f138598a40c821a6ac85399851
+          ref: fa58f2e97c24ba69bbaec95446ec1865b28e671b
           fetch-depth: 0
       - uses: shivammathur/setup-php@v2
         with:
@@ -19,23 +19,26 @@ jobs:
           extensions: zip, openssl, curl, posix, mbstring
           coverage: none
           tools: composer:2.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Verify exact candidate and build
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = bff0c0f5c0a5c8f138598a40c821a6ac85399851
+          test "$(git rev-parse HEAD)" = fa58f2e97c24ba69bbaec95446ec1865b28e671b
           git merge-base --is-ancestor d37153904d970baaa37a2ee49026efb01ecc96f9 HEAD
           git cat-file -e ef48c658c253a8d0ed28209ba8d5471489dcb472^{commit}
           composer --no-plugins --no-scripts install --working-dir=system/build --no-interaction --prefer-dist
-          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=bff0c0f5c0a5c8f138598a40c821a6ac85399851 dist
+          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=fa58f2e97c24ba69bbaec95446ec1865b28e671b dist
           mkdir -p "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/full" "$RUNNER_TEMP/upgrade"
           mv geeklog-2.2.3-b2.tar.gz "$RUNNER_TEMP/candidate/"
-          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=bff0c0f5c0a5c8f138598a40c821a6ac85399851 dist-upgrade
+          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=fa58f2e97c24ba69bbaec95446ec1865b28e671b dist-upgrade
           mv geeklog-2.2.2-to-2.2.3-b2.tar.gz "$RUNNER_TEMP/candidate/"
           gzip -t "$RUNNER_TEMP/candidate/geeklog-2.2.3-b2.tar.gz"
           gzip -t "$RUNNER_TEMP/candidate/geeklog-2.2.2-to-2.2.3-b2.tar.gz"
           tar -xzf "$RUNNER_TEMP/candidate/geeklog-2.2.3-b2.tar.gz" -C "$RUNNER_TEMP/full"
           tar -xzf "$RUNNER_TEMP/candidate/geeklog-2.2.2-to-2.2.3-b2.tar.gz" -C "$RUNNER_TEMP/upgrade"
-          printf '%s\n' "bff0c0f5c0a5c8f138598a40c821a6ac85399851" > "$RUNNER_TEMP/candidate/source-sha.txt"
+          printf '%s\n' "fa58f2e97c24ba69bbaec95446ec1865b28e671b" > "$RUNNER_TEMP/candidate/source-sha.txt"
           (cd "$RUNNER_TEMP/candidate" && sha256sum *.tar.gz > SHA256SUMS)
       - name: Verify packaged security changes and translations
         run: |
@@ -64,12 +67,27 @@ jobs:
           assert hashlib.sha256((full/'public_html/vendor/jquery-ui/jquery-ui.min.js').read_bytes()).hexdigest()=='d8e85cec7f90c5bcc6bee2db08cea9acd6a10229d84dfa44af19192704b644b5'
           assert '1.14.2' in (full/'system/classes/Resource.php').read_text()
           assert (full/'public_html/editors/tinymce/functions.js').is_file()
+          tiny=pathlib.Path('public_html/editors/tinymce/vendor')
+          assert json.loads((full/tiny/'package.json').read_text())['version']=='8.11.1'
+          assert 'version: 3.5.0' in (full/tiny/'notices.txt').read_text()
+          for root in (full,up):
+              for name in ('package.json','notices.txt','tinymce.min.js','plugins/media/plugin.min.js','themes/silver/theme.min.js'):
+                  p=tiny/name
+                  assert (root/p).read_bytes()==p.read_bytes(),str(p)
+              assert b'3.5.0' in (root/tiny/'tinymce.min.js').read_bytes()
+          for p in (tiny/'langs').glob('*.js'):
+              assert (full/p).read_bytes()==p.read_bytes(),str(p)
+          assert len(list((full/tiny/'langs').glob('*.js')))==35
+          print('TinyMCE 8.11.1 and DOMPurify 3.5.0 verified in both archives; 35 language packs preserved')
           print('Archive contents and three French files verified')
           PY
           php -r 'require getenv("RUNNER_TEMP")."/full/system/vendor/autoload.php"; if (\PHPMailer\PHPMailer\PHPMailer::VERSION!=="7.5.0") exit(1);'
           for f in language/french_canada_utf-8.php language/french_france.php language/french_france_utf-8.php; do php -l "$RUNNER_TEMP/full/$f"; done
           php tests/update-github-profile-1291.php
           php tests/smtp-host-1164.php
+          node tests/tinymce/adapter.test.js
+          php tests/tinymce/resource.test.php
+          node tests/regression-891-local-image-https.js
           php -l "$RUNNER_TEMP/full/public_html/admin/install/classes/Common.php"
           php -l "$RUNNER_TEMP/full/public_html/admin/install/classes/Upgrade.php"
       - name: Audit packaged runtime and build dependencies
