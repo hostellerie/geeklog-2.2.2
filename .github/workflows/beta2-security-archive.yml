@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e2a4ef9362ebfcee231261883941b412e1328b75
+          ref: 2ec93b049af69845f093264c0c91316275b7395f
           fetch-depth: 0
       - uses: shivammathur/setup-php@v2
         with:
@@ -25,20 +25,20 @@ jobs:
       - name: Verify exact candidate and build
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = e2a4ef9362ebfcee231261883941b412e1328b75
+          test "$(git rev-parse HEAD)" = 2ec93b049af69845f093264c0c91316275b7395f
           git merge-base --is-ancestor d37153904d970baaa37a2ee49026efb01ecc96f9 HEAD
           git cat-file -e ef48c658c253a8d0ed28209ba8d5471489dcb472^{commit}
           composer --no-plugins --no-scripts install --working-dir=system/build --no-interaction --prefer-dist
-          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=e2a4ef9362ebfcee231261883941b412e1328b75 dist
+          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=2ec93b049af69845f093264c0c91316275b7395f dist
           mkdir -p "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/full" "$RUNNER_TEMP/upgrade"
           mv geeklog-2.2.3-b2.tar.gz "$RUNNER_TEMP/candidate/"
-          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=e2a4ef9362ebfcee231261883941b412e1328b75 dist-upgrade
+          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=2ec93b049af69845f093264c0c91316275b7395f dist-upgrade
           mv geeklog-2.2.2-to-2.2.3-b2.tar.gz "$RUNNER_TEMP/candidate/"
           gzip -t "$RUNNER_TEMP/candidate/geeklog-2.2.3-b2.tar.gz"
           gzip -t "$RUNNER_TEMP/candidate/geeklog-2.2.2-to-2.2.3-b2.tar.gz"
           tar -xzf "$RUNNER_TEMP/candidate/geeklog-2.2.3-b2.tar.gz" -C "$RUNNER_TEMP/full"
           tar -xzf "$RUNNER_TEMP/candidate/geeklog-2.2.2-to-2.2.3-b2.tar.gz" -C "$RUNNER_TEMP/upgrade"
-          printf '%s\n' "e2a4ef9362ebfcee231261883941b412e1328b75" > "$RUNNER_TEMP/candidate/source-sha.txt"
+          printf '%s\n' "2ec93b049af69845f093264c0c91316275b7395f" > "$RUNNER_TEMP/candidate/source-sha.txt"
           (cd "$RUNNER_TEMP/candidate" && sha256sum *.tar.gz > SHA256SUMS)
       - name: Verify packaged security changes and translations
         run: |
@@ -96,6 +96,14 @@ jobs:
                   p=pathlib.Path('public_html/editors/tinymce')/name
                   assert (root/p).read_bytes()==p.read_bytes(),str(p)
           print('CookieConsent pin/SRI and TinyMCE source-access documentation verified in both archives')
+          installer=pathlib.Path('public_html/admin/install')
+          full_files={p.relative_to(full/installer) for p in (full/installer).rglob('*') if p.is_file()}
+          upgrade_files={p.relative_to(up/installer) for p in (up/installer).rglob('*') if p.is_file()}
+          assert pathlib.Path('index.php') in full_files, 'Full archive missing installer entrypoint'
+          assert full_files==upgrade_files, {'missing':sorted(map(str,full_files-upgrade_files)), 'extra':sorted(map(str,upgrade_files-full_files))}
+          for p in sorted(full_files):
+              assert (full/installer/p).read_bytes()==(up/installer/p).read_bytes(), str(p)
+          print(f'Complete installer verified: {len(full_files)} files identical in both archives')
           print('Archive contents and three French files verified')
           PY
           php -r 'require getenv("RUNNER_TEMP")."/full/system/vendor/autoload.php"; if (\PHPMailer\PHPMailer\PHPMailer::VERSION!=="7.5.0") exit(1);'
