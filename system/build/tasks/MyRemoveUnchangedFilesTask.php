@@ -118,7 +118,12 @@ class MyRemoveUnchangedFilesTask extends Task
             } else {
                 $relativePath = str_ireplace($this->dstDir, '', $path);
 
-                if (!in_array($relativePath, $this->filesToInclude) || !$this->shouldInclude($relativePath)) {
+                // Administrators may have removed the installer after the previous installation.
+                // Keep the complete installer from the staged distribution, including unchanged files.
+                $isInstallerFile = strpos($relativePath, 'public_html/admin/install/') === 0;
+
+                if ((!$isInstallerFile && !in_array($relativePath, $this->filesToInclude, true)) ||
+                    !$this->shouldInclude($relativePath)) {
                     @unlink($path);
                 }
             }
