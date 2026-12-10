@@ -1,0 +1,40 @@
+name: CookieConsent pinned CDN validation
+on:
+  push:
+    branches: [security/cookieconsent-3.1.1-preparation]
+    paths: ['.github/workflows/cookieconsent-validation.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5b175f1e566cad78d8fefe8185741caa38fc536d
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+      - name: Compare pinned CDN bytes with npm release
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          npm pack cookieconsent@3.1.1 --ignore-scripts
+          tar -xzf cookieconsent-3.1.1.tgz
+          mkdir -p cookie-proof
+          for ext in js css; do
+            curl --fail --silent --show-error --location --retry 3 "https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.$ext" -o "cookie-proof/cookieconsent.min.$ext"
+            cmp "package/build/cookieconsent.min.$ext" "cookie-proof/cookieconsent.min.$ext"
+            printf '%s sha384-' "$ext" | tee -a cookie-proof/SRI.txt
+            openssl dgst -sha384 -binary "cookie-proof/cookieconsent.min.$ext" | openssl base64 -A | tee -a cookie-proof/SRI.txt
+            printf '\n' | tee -a cookie-proof/SRI.txt
+          done
+          npm view cookieconsent@3.1.1 dist.integrity license --json > cookie-proof/npm-metadata.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cookieconsent-proof
+          path: ${{ runner.temp }}/cookie-proof/
+          retention-days: 14
