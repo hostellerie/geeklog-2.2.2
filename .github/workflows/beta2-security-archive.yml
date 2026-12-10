@@ -75,10 +75,14 @@ jobs:
                   p=tiny/name
                   assert (root/p).read_bytes()==p.read_bytes(),str(p)
               assert b'3.5.0' in (root/tiny/'tinymce.min.js').read_bytes()
-          for p in (tiny/'langs').glob('*.js'):
+          expected={p.name for p in (tiny/'langs').glob('*.js')}
+          actual={p.name for p in (full/tiny/'langs').glob('*.js')}
+          assert expected, 'No language packs in source'
+          assert actual==expected, {'missing':sorted(expected-actual),'extra':sorted(actual-expected)}
+          for name in sorted(expected):
+              p=tiny/'langs'/name
               assert (full/p).read_bytes()==p.read_bytes(),str(p)
-          assert len(list((full/tiny/'langs').glob('*.js')))==35
-          print('TinyMCE 8.11.1 and DOMPurify 3.5.0 verified in both archives; 35 language packs preserved')
+          print(f'TinyMCE 8.11.1 and DOMPurify 3.5.0 verified in both archives; {len(expected)} language packs preserved')
           print('Archive contents and three French files verified')
           PY
           php -r 'require getenv("RUNNER_TEMP")."/full/system/vendor/autoload.php"; if (\PHPMailer\PHPMailer\PHPMailer::VERSION!=="7.5.0") exit(1);'
