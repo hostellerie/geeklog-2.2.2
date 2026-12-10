@@ -1,0 +1,94 @@
+name: Upgrade jQuery UI 1.14.2
+on:
+  push:
+    branches: [security/jquery-ui-1.14.2-preparation]
+    paths: [.github/workflows/upgrade-jquery-ui-security.yml]
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: security/2.2.3-beta2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retrieve pinned upstream distribution
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 9131d476ea47993f33eb4315c1de25adbdac3cb1
+          curl --fail --silent --show-error --location https://jqueryui.com/resources/download/jquery-ui-1.14.2.zip -o /tmp/jquery-ui.zip
+          sha256sum /tmp/jquery-ui.zip
+          unzip -q /tmp/jquery-ui.zip -d /tmp/jquery-ui
+          find /tmp/jquery-ui -maxdepth 3 -type f | head -80
+      - name: Replace vendor assets and synchronize CDN
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil, hashlib, base64, re, urllib.request
+          root=Path('/tmp/jquery-ui/jquery-ui-1.14.2')
+          dst=Path('public_html/vendor/jquery-ui')
+          for name in ['jquery-ui.js','jquery-ui.min.js','jquery-ui.css','jquery-ui.min.css','jquery-ui.structure.css','jquery-ui.structure.min.css','jquery-ui.theme.css','jquery-ui.theme.min.css','LICENSE.txt']:
+              source=root/name
+              if not source.is_file(): raise RuntimeError(str(source))
+              shutil.copyfile(source,dst/name)
+          for file in (root/'images').glob('*'):
+              if file.is_file(): shutil.copyfile(file,dst/'images'/file.name)
+          # Preserve custom theme overrides; verify all CSS image dependencies.
+          for css in dst.glob('jquery-ui*.css'):
+              for name in re.findall(r'url\(["\x27]?(images/[^)"\x27]+)',css.read_text()):
+                  assert (dst/name).is_file(),name
+          url='https://code.jquery.com/ui/1.14.2/jquery-ui.min.js'
+          cdn=urllib.request.urlopen(url).read()
+          assert cdn==(dst/'jquery-ui.min.js').read_bytes(), 'CDN and local distribution differ'
+          sri='sha256-'+base64.b64encode(hashlib.sha256(cdn).digest()).decode()
+          p=Path('system/classes/Resource.php')
+          s=p.read_text()
+          s=s.replace("JQUERY_UI_VERSION = '1.13.0'","JQUERY_UI_VERSION = '1.14.2'")
+          s,n=re.subn(r'https://code.jquery.com/ui/1\.13\.0/jquery-ui\.min\.js" integrity="sha256-[^"]+"',url+'" integrity="'+sri+'"',s)
+          assert n==1
+          p.write_text(s)
+          print('jQuery UI CDN integrity:',sri)
+          PY
+      - name: Validate local JavaScript and browser widgets
+        run: |
+          set -euo pipefail
+          node --check public_html/vendor/jquery-ui/jquery-ui.js
+          node --check public_html/vendor/jquery-ui/jquery-ui.min.js
+          npm install --prefix /tmp/jquery-ui-test --no-audit --no-fund jsdom@26.1.0 jquery@3.6.0
+          NODE_PATH=/tmp/jquery-ui-test/node_modules node <<'JS'
+          const assert=require('node:assert/strict'),fs=require('fs'),{JSDOM}=require('jsdom');
+          const dom=new JSDOM('<input id="date"><input id="time"><div id="dialog">Dialog</div><div id="tabs"><ul><li><a href="#panel">Tab</a></li></ul><div id="panel">Text</div></div>',{runScripts:'outside-only',url:'https://example.test/'});
+          const w=dom.window;
+          w.eval(fs.readFileSync(require.resolve('jquery'),'utf8'));
+          for(const f of ['jquery-ui.min.js','jquery-ui-i18n.min.js','jquery-ui-timepicker-addon.min.js','jquery-ui-timepicker-addon-i18n.min.js']) w.eval(fs.readFileSync('public_html/vendor/jquery-ui/'+f,'utf8'));
+          const $=w.jQuery;
+          assert.equal($.ui.version,'1.14.2');
+          $('#date').datepicker($.datepicker.regional.fr).datepicker('setDate',new w.Date(2026,11,10));
+          assert.equal($('#date').datepicker('getDate').getDate(),10);
+          $('#time').datetimepicker().datetimepicker('setDate',new w.Date(2026,11,10,12,30));
+          assert.equal($('#time').datetimepicker('getDate').getHours(),12);
+          $('#dialog').dialog({autoOpen:false}).dialog('open'); assert.equal($('#dialog').dialog('isOpen'),true);
+          $('#tabs').tabs(); assert.equal($('#tabs').tabs('option','active'),0);
+          console.log('jQuery UI datepicker, datetimepicker, French locale, dialog, tabs passed');
+          w.close();
+          JS
+      - name: Review and commit scoped update
+        run: |
+          set -euo pipefail
+          git add system/classes/Resource.php public_html/vendor/jquery-ui
+          git diff --cached --stat
+          git diff --cached --binary > /tmp/jquery-ui-1.14.2.patch
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Upgrade jQuery UI to 1.14.2 and synchronize CDN integrity'
+          git push origin HEAD:refs/heads/security/2.2.3-beta2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jquery-ui-1.14.2-review
+          path: /tmp/jquery-ui-1.14.2.patch
+          if-no-files-found: warn
