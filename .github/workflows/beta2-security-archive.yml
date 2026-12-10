@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 2ec93b049af69845f093264c0c91316275b7395f
+          ref: 81f7032e98083fe5dd4ea6a95911f3112e1499f9
           fetch-depth: 0
       - uses: shivammathur/setup-php@v2
         with:
@@ -25,20 +25,20 @@ jobs:
       - name: Verify exact candidate and build
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 2ec93b049af69845f093264c0c91316275b7395f
+          test "$(git rev-parse HEAD)" = 81f7032e98083fe5dd4ea6a95911f3112e1499f9
           git merge-base --is-ancestor d37153904d970baaa37a2ee49026efb01ecc96f9 HEAD
           git cat-file -e ef48c658c253a8d0ed28209ba8d5471489dcb472^{commit}
           composer --no-plugins --no-scripts install --working-dir=system/build --no-interaction --prefer-dist
-          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=2ec93b049af69845f093264c0c91316275b7395f dist
+          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=81f7032e98083fe5dd4ea6a95911f3112e1499f9 dist
           mkdir -p "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/full" "$RUNNER_TEMP/upgrade"
           mv geeklog-2.2.3-b2.tar.gz "$RUNNER_TEMP/candidate/"
-          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=2ec93b049af69845f093264c0c91316275b7395f dist-upgrade
+          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=81f7032e98083fe5dd4ea6a95911f3112e1499f9 dist-upgrade
           mv geeklog-2.2.2-to-2.2.3-b2.tar.gz "$RUNNER_TEMP/candidate/"
           gzip -t "$RUNNER_TEMP/candidate/geeklog-2.2.3-b2.tar.gz"
           gzip -t "$RUNNER_TEMP/candidate/geeklog-2.2.2-to-2.2.3-b2.tar.gz"
           tar -xzf "$RUNNER_TEMP/candidate/geeklog-2.2.3-b2.tar.gz" -C "$RUNNER_TEMP/full"
           tar -xzf "$RUNNER_TEMP/candidate/geeklog-2.2.2-to-2.2.3-b2.tar.gz" -C "$RUNNER_TEMP/upgrade"
-          printf '%s\n' "2ec93b049af69845f093264c0c91316275b7395f" > "$RUNNER_TEMP/candidate/source-sha.txt"
+          printf '%s\n' "81f7032e98083fe5dd4ea6a95911f3112e1499f9" > "$RUNNER_TEMP/candidate/source-sha.txt"
           (cd "$RUNNER_TEMP/candidate" && sha256sum *.tar.gz > SHA256SUMS)
       - name: Verify packaged security changes and translations
         run: |
