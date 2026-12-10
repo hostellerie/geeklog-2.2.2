@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: fa58f2e97c24ba69bbaec95446ec1865b28e671b
+          ref: e2a4ef9362ebfcee231261883941b412e1328b75
           fetch-depth: 0
       - uses: shivammathur/setup-php@v2
         with:
@@ -25,20 +25,20 @@ jobs:
       - name: Verify exact candidate and build
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = fa58f2e97c24ba69bbaec95446ec1865b28e671b
+          test "$(git rev-parse HEAD)" = e2a4ef9362ebfcee231261883941b412e1328b75
           git merge-base --is-ancestor d37153904d970baaa37a2ee49026efb01ecc96f9 HEAD
           git cat-file -e ef48c658c253a8d0ed28209ba8d5471489dcb472^{commit}
           composer --no-plugins --no-scripts install --working-dir=system/build --no-interaction --prefer-dist
-          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=fa58f2e97c24ba69bbaec95446ec1865b28e671b dist
+          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=e2a4ef9362ebfcee231261883941b412e1328b75 dist
           mkdir -p "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/full" "$RUNNER_TEMP/upgrade"
           mv geeklog-2.2.3-b2.tar.gz "$RUNNER_TEMP/candidate/"
-          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=fa58f2e97c24ba69bbaec95446ec1865b28e671b dist-upgrade
+          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=e2a4ef9362ebfcee231261883941b412e1328b75 dist-upgrade
           mv geeklog-2.2.2-to-2.2.3-b2.tar.gz "$RUNNER_TEMP/candidate/"
           gzip -t "$RUNNER_TEMP/candidate/geeklog-2.2.3-b2.tar.gz"
           gzip -t "$RUNNER_TEMP/candidate/geeklog-2.2.2-to-2.2.3-b2.tar.gz"
           tar -xzf "$RUNNER_TEMP/candidate/geeklog-2.2.3-b2.tar.gz" -C "$RUNNER_TEMP/full"
           tar -xzf "$RUNNER_TEMP/candidate/geeklog-2.2.2-to-2.2.3-b2.tar.gz" -C "$RUNNER_TEMP/upgrade"
-          printf '%s\n' "fa58f2e97c24ba69bbaec95446ec1865b28e671b" > "$RUNNER_TEMP/candidate/source-sha.txt"
+          printf '%s\n' "e2a4ef9362ebfcee231261883941b412e1328b75" > "$RUNNER_TEMP/candidate/source-sha.txt"
           (cd "$RUNNER_TEMP/candidate" && sha256sum *.tar.gz > SHA256SUMS)
       - name: Verify packaged security changes and translations
         run: |
@@ -83,6 +83,19 @@ jobs:
               p=tiny/'langs'/name
               assert (full/p).read_bytes()==p.read_bytes(),str(p)
           print(f'TinyMCE 8.11.1 and DOMPurify 3.5.0 verified in both archives; {len(expected)} language packs preserved')
+          for root in (full,up):
+              for name in ('public_html/lib-common.php','system/classes/Resource.php'):
+                  p=pathlib.Path(name)
+                  assert (root/p).read_bytes()==p.read_bytes(),str(p)
+              code=(root/'public_html/lib-common.php').read_text()
+              assert code.count('cookieconsent@3.1.1/build/')==4
+              assert code.count('sha384-xLPjH6nqG4p/2mu1KJ1t+4KqcvkyXVwBucQtyGK65lDNfKzECxGY/QEYWR+Wompr')==2
+              assert code.count('sha384-nA7usz4cMKo7RylsCZnpe0V9qx5X7sa011o0OrDzrKUE7Ero1gB48Fjaw6SFxVZe')==2
+              assert 'cookieconsent@3/build/' not in code
+              for name in ('REDISTRIBUTION.md','README.geeklog.md'):
+                  p=pathlib.Path('public_html/editors/tinymce')/name
+                  assert (root/p).read_bytes()==p.read_bytes(),str(p)
+          print('CookieConsent pin/SRI and TinyMCE source-access documentation verified in both archives')
           print('Archive contents and three French files verified')
           PY
           php -r 'require getenv("RUNNER_TEMP")."/full/system/vendor/autoload.php"; if (\PHPMailer\PHPMailer\PHPMailer::VERSION!=="7.5.0") exit(1);'
@@ -91,6 +104,9 @@ jobs:
           php tests/smtp-host-1164.php
           node tests/tinymce/adapter.test.js
           php tests/tinymce/resource.test.php
+          php tests/cookieconsent-resource.php
+          php -l "$RUNNER_TEMP/full/public_html/lib-common.php"
+          php -l "$RUNNER_TEMP/full/system/classes/Resource.php"
           node tests/regression-891-local-image-https.js
           php -l "$RUNNER_TEMP/full/public_html/admin/install/classes/Common.php"
           php -l "$RUNNER_TEMP/full/public_html/admin/install/classes/Upgrade.php"
