@@ -20,9 +20,12 @@ $LANG_ISO639_1 = 'fr';
 adveditor_init_tinymce();
 adveditor_setup_tinymce('/javascript/storyeditor_adveditor.js');
 check(count($_SCRIPTS->files) === 4, 'Four ordered scripts');
+$package = json_decode(file_get_contents($root . 'editors/tinymce/vendor/package.json'), true);
+$expectedVersion = isset($package['version']) ? $package['version'] : '';
+check(preg_match('/^[0-9]+(?:\.[0-9]+){2}$/D', $expectedVersion) === 1, 'Valid bundled version');
 foreach ($_SCRIPTS->files as $i => $file) {
     check($file[2] === true && $file[3] === 200 + $i && $file[4] === false, 'Script ordering');
-    check(preg_match('~^https://example\\.test/.*\\.js\\?v=8\\.11\\.0-[0-9]+$~D', $file[1]), 'Versioned same-site URL');
+    check(preg_match('~^https://example\.test/.*\.js\?v=' . preg_quote($expectedVersion, '~') . '-[0-9]+$~D', $file[1]), 'Versioned same-site URL');
 }
 check(strpos($_SCRIPTS->inline, 'geeklogTinyMceCacheSuffix') !== false, 'Cache suffix exposed');
 check(strpos($_SCRIPTS->inline, 'fr-FR') !== false, 'French language');

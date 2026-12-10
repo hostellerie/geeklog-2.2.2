@@ -6,7 +6,7 @@ This branch is based on the native media library PR #1173. TinyMCE is the defaul
 
 Enable Advanced Editor in Geeklog configuration and in the user's preferences. Select TinyMCE in the existing Advanced Editor Name setting. Do not deploy to production until the browser regression checklist is complete.
 
-TinyMCE 8.11.0 is self-hosted, with the GPL license key. Runtime files are vendored from https://github.com/tinymce/tinymce-dist/tree/c3b7b02cbf7bde14582c5e41eb0a82112ca52269 . Corresponding upstream version: https://github.com/tinymce/tinymce/tree/472adf35a45153e271a261f6c0b68a54d2d2d30a . Language packs from https://github.com/mklkj/tinymce-i18n/tree/5081dc30a30a8597441ee692a690043d4d40f09f/langs8 . Missing languages fall back to English. No cloud account is required.
+TinyMCE 8.11.1 is self-hosted, with the GPL license key. Runtime files are vendored from https://github.com/tinymce/tinymce-dist/tree/adce78c25c191077a35bb6cd8f7dc0f75308eb05 . Corresponding upstream version: https://github.com/tinymce/tinymce/tree/5bc197e230d8d626ef1f1ae559bf82a10e758e67 . Language packs from https://github.com/mklkj/tinymce-i18n/tree/5081dc30a30a8597441ee692a690043d4d40f09f/langs8 . Missing languages fall back to English. No cloud account is required.
 
 ## Regression checklist
 
@@ -31,7 +31,7 @@ The picker accepts only HTTP(S) media URLs from its configured origin and the or
 
 See [REDISTRIBUTION.md](REDISTRIBUTION.md) for pinned provenance, licensing and the outstanding source distribution requirements.
 
-Preserve upstream license and third-party notices and the translation license/notice. Language packs are redistributed under their applicable TinyMCE terms, not blanket MIT. Before distributing a release, verify complete corresponding source (including applicable language sources, build instructions and bundled dependencies) and GPL-compatible redistribution terms and license notices. The source tag alone is not a claim that these obligations are fulfilled. Keep CKEditor default; do not merge upstream before the native media dependency and maintainer review.
+Preserve upstream license and third-party notices and the translation license/notice. Language packs are redistributed under their applicable TinyMCE terms, not blanket MIT. Before distributing a release, verify complete corresponding source (including applicable language sources, build instructions and bundled dependencies) and GPL-compatible redistribution terms and license notices. The source tag alone is not a claim that these obligations are fulfilled. Keep TinyMCE as default; maintainer review remains required.
 
 ## Resource caching
 
