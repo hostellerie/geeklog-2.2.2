@@ -29,7 +29,7 @@ The picker accepts only HTTP(S) media URLs from its configured origin and the or
 
 ## Distribution release gate
 
-See [REDISTRIBUTION.md](REDISTRIBUTION.md) for pinned provenance, licensing and the outstanding source distribution requirements.
+See [REDISTRIBUTION.md](REDISTRIBUTION.md) for pinned provenance, licensing and the corresponding-source access policy. No separate source archive is required by default; provide verified equivalent access alongside downloads.
 
 Preserve upstream license and third-party notices and the translation license/notice. Language packs are redistributed under their applicable TinyMCE terms, not blanket MIT. Before distributing a release, verify complete corresponding source (including applicable language sources, build instructions and bundled dependencies) and GPL-compatible redistribution terms and license notices. The source tag alone is not a claim that these obligations are fulfilled. Keep TinyMCE as default; maintainer review remains required.
 
@@ -39,4 +39,4 @@ The adapter registers the four ordered editor scripts as absolute same-site URLs
 
 ## Languages
 
-All 13 shipped UTF-8 Geeklog language files resolve to an installed TinyMCE pack or built-in English. In particular Geeklog's zh-Hans and zh-Hant map to zh-CN and zh-TW respectively. Regional variants use an available regional pack or the base language; unavailable and malformed identifiers fall back to English. French Canada shares fr-FR, and Spanish Argentina shares es. All 35 bundled packs are tested for reachability. Actual browser UI checks in Chinese and right-to-left languages remain pending.
+All 13 shipped UTF-8 Geeklog language files resolve to an installed TinyMCE pack or built-in English. In particular Geeklog's zh-Hans and zh-Hant map to zh-CN and zh-TW respectively. Regional variants use an available regional pack or the base language; unavailable and malformed identifiers fall back to English. French Canada shares fr-FR, and Spanish Argentina shares es. All 36 bundled packs are tested for reachability. Actual browser UI checks in Chinese and right-to-left languages remain pending.
