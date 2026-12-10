@@ -1,0 +1,106 @@
+name: Beta 2 consolidated archive validation
+on:
+  push:
+    branches: [security/beta2-archive-validation]
+    paths: [.github/workflows/beta2-security-archive.yml]
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: bff0c0f5c0a5c8f138598a40c821a6ac85399851
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: zip, openssl, curl, posix, mbstring
+          coverage: none
+          tools: composer:2.9
+      - name: Verify exact candidate and build
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = bff0c0f5c0a5c8f138598a40c821a6ac85399851
+          git merge-base --is-ancestor d37153904d970baaa37a2ee49026efb01ecc96f9 HEAD
+          git cat-file -e ef48c658c253a8d0ed28209ba8d5471489dcb472^{commit}
+          composer --no-plugins --no-scripts install --working-dir=system/build --no-interaction --prefer-dist
+          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=bff0c0f5c0a5c8f138598a40c821a6ac85399851 dist
+          mkdir -p "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/full" "$RUNNER_TEMP/upgrade"
+          mv geeklog-2.2.3-b2.tar.gz "$RUNNER_TEMP/candidate/"
+          php system/build/vendor/phing/phing/bin/phing.php -DcurrentVersionSHA=bff0c0f5c0a5c8f138598a40c821a6ac85399851 dist-upgrade
+          mv geeklog-2.2.2-to-2.2.3-b2.tar.gz "$RUNNER_TEMP/candidate/"
+          gzip -t "$RUNNER_TEMP/candidate/geeklog-2.2.3-b2.tar.gz"
+          gzip -t "$RUNNER_TEMP/candidate/geeklog-2.2.2-to-2.2.3-b2.tar.gz"
+          tar -xzf "$RUNNER_TEMP/candidate/geeklog-2.2.3-b2.tar.gz" -C "$RUNNER_TEMP/full"
+          tar -xzf "$RUNNER_TEMP/candidate/geeklog-2.2.2-to-2.2.3-b2.tar.gz" -C "$RUNNER_TEMP/upgrade"
+          printf '%s\n' "bff0c0f5c0a5c8f138598a40c821a6ac85399851" > "$RUNNER_TEMP/candidate/source-sha.txt"
+          (cd "$RUNNER_TEMP/candidate" && sha256sum *.tar.gz > SHA256SUMS)
+      - name: Verify packaged security changes and translations
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, pathlib, hashlib, subprocess, json
+          full=pathlib.Path(os.environ['RUNNER_TEMP'])/'full'
+          up=full.parent/'upgrade'
+          for root in (full,up):
+              assert not (root/'system/build').exists()
+              assert not (root/'public_html/editors/ckeditor').exists()
+              manifest=root/'public_html/admin/install/retired-editor-files.txt'
+              assert manifest.is_file(),str(manifest)
+              for p in manifest.read_text().splitlines():
+                  if p.strip(): assert not (root/p.strip()).exists(),p
+              for name in ('french_canada_utf-8.php','french_france.php','french_france_utf-8.php'):
+                  p=pathlib.Path('language')/name
+                  assert (root/p).read_bytes()==p.read_bytes(),str(p)
+                  assert subprocess.check_output(['git','show','d37153904d970baaa37a2ee49026efb01ecc96f9:'+str(p)])==p.read_bytes()
+              for name in ('db-config.php','public_html/siteconfig.php','system/lib-custom.php','public_html/filemanager/config/filemanager.config.json','public_html/sitemap.xml'):
+                  if root==up: assert not (root/name).exists(),name
+              for p in root.rglob('*'):
+                  if p.is_file() and p.suffix.lower() in ('.js','.css'):
+                      assert not ('/ckeditor/' in str(p) or '/codemirror/' in str(p)),str(p)
+          assert (full/'system/vendor/phpmailer/phpmailer/VERSION').read_text().strip()=='7.5.0'
+          assert hashlib.sha256((full/'public_html/vendor/jquery-ui/jquery-ui.min.js').read_bytes()).hexdigest()=='d8e85cec7f90c5bcc6bee2db08cea9acd6a10229d84dfa44af19192704b644b5'
+          assert '1.14.2' in (full/'system/classes/Resource.php').read_text()
+          assert (full/'public_html/editors/tinymce/functions.js').is_file()
+          print('Archive contents and three French files verified')
+          PY
+          php -r 'require getenv("RUNNER_TEMP")."/full/system/vendor/autoload.php"; if (\PHPMailer\PHPMailer\PHPMailer::VERSION!=="7.5.0") exit(1);'
+          for f in language/french_canada_utf-8.php language/french_france.php language/french_france_utf-8.php; do php -l "$RUNNER_TEMP/full/$f"; done
+          php tests/update-github-profile-1291.php
+          php tests/smtp-host-1164.php
+          php -l "$RUNNER_TEMP/full/public_html/admin/install/classes/Common.php"
+          php -l "$RUNNER_TEMP/full/public_html/admin/install/classes/Upgrade.php"
+      - name: Audit packaged runtime and build dependencies
+        run: |
+          set -u
+          result=0
+          composer --no-plugins --no-scripts audit --working-dir="$RUNNER_TEMP/full/system" --locked --format=json > "$RUNNER_TEMP/candidate/composer-runtime-audit.json" || result=1
+          composer --no-plugins --no-scripts audit --working-dir=system/build --locked --format=json > "$RUNNER_TEMP/candidate/composer-build-audit.json" || result=1
+          cat "$RUNNER_TEMP/candidate/composer-runtime-audit.json" "$RUNNER_TEMP/candidate/composer-build-audit.json"
+          exit "$result"
+      - name: Inventory JavaScript in full distribution
+        if: always()
+        run: |
+          set -euo pipefail
+          test -d "$RUNNER_TEMP/full"
+          cd "$RUNNER_TEMP/full"
+          find . -type f -name '*.js' -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/candidate/javascript-sha256.txt"
+          python3 - <<'PY'
+          import pathlib,os,re
+          out=[]
+          for p in pathlib.Path('.').rglob('*.js'):
+              s=p.read_bytes()[:8192].decode('utf-8',errors='replace')
+              for line in s.splitlines()[:20]:
+                  if re.search(r'jquery|tinymce|moment|codemirror|ckeditor|uikit|version|bootstrap|timepicker',line,re.I) and len(line)<600:
+                      out.append(str(p)+': '+line)
+          (pathlib.Path(os.environ['RUNNER_TEMP'])/'candidate/javascript-headers.txt').write_text('\n'.join(out))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beta2-consolidated-security-candidate
+          path: ${{ runner.temp }}/candidate/
+          if-no-files-found: error
+          retention-days: 14
